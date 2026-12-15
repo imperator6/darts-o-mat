@@ -47,6 +47,61 @@ func TestDefaultBoard(t *testing.T) {
 	}
 }
 
+func TestNextDartTile(t *testing.T) {
+	t.Parallel()
+	current := int64(1)
+	tests := []struct {
+		name    string
+		thrown  int
+		waiting bool
+		over    bool
+		aborted bool
+	}{
+		{name: "first dart"},
+		{name: "second dart", thrown: 1},
+		{name: "third dart", thrown: 2},
+		{name: "three darts thrown", thrown: 3},
+		{name: "takeout after bust", thrown: 1, waiting: true},
+		{name: "game over", thrown: 1, over: true},
+		{name: "aborted", aborted: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			p := progress{State: turn.State{
+				CurrentPlayerID: &current, DartsInTurn: tt.thrown,
+				WaitingForTakeout: tt.waiting, GameOver: tt.over,
+			}, Aborted: tt.aborted}
+			// A viewer without entry permissions still sees the expected dart.
+			v := service.GameView{Darts: make([]throw.Dart, tt.thrown)}
+			var b strings.Builder
+			if err := dartTiles(v, p, false).Render(context.Background(), &b); err != nil {
+				t.Fatal(err)
+			}
+			want := 1
+			if tt.waiting || tt.over || tt.aborted || tt.thrown == turn.DartsPerTurn {
+				want = 0
+			}
+			if got := strings.Count(b.String(), "dart-border"); got != want {
+				t.Fatalf("moving borders = %d, want %d", got, want)
+			}
+		})
+	}
+}
+
+func TestFreeSlotClasses(t *testing.T) {
+	t.Parallel()
+	for _, suggestion := range []bool{false, true} {
+		active := freeSlotClasses(true, suggestion)
+		if !strings.Contains(active, "relative border-transparent") || !strings.Contains(active, "text-[var(--glow-color)]") {
+			t.Errorf("next tile (suggestion=%v) must support a border in the player's color", suggestion)
+		}
+		if strings.Contains(freeSlotClasses(false, suggestion), "animate-glow") {
+			t.Errorf("later tile (suggestion=%v) must not glow", suggestion)
+		}
+	}
+}
+
 func TestHandEntry(t *testing.T) {
 	t.Parallel()
 	board1, board2 := int64(1), int64(2)

@@ -184,6 +184,23 @@
   }
 }
 
+/* Only the next dart tile uses marching ants: a small SVG stroke, not a shadow. */
+.dart-border rect {
+  animation: dart-border 0.8s linear infinite;
+}
+
+@keyframes dart-border {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dart-border rect {
+    animation: none;
+  }
+}
+
 /* SVG elements scale around their own center (the hit markers on the board). */
 .svg-center {
   transform-box: fill-box;
