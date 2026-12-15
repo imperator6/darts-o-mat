@@ -110,18 +110,8 @@ func (l Log) Turn(players int) *Turn {
 func (l Log) Replay(t *Turn, dart func(i int, d throw.Dart) error) error {
 	t.Throwers = make([]int, len(l.Entries))
 	legFrom, setFrom := -1, -1 // the first dart of the current leg and set
-	span := func(from, to int) Span {
-		return Span{Start: l.Entries[from].CreatedAt, End: l.Entries[to].CreatedAt}
-	}
-	// endLeg notes the times of the leg (set, leg) that entry i ended, and of its set if
-	// that is over too.
-	endLeg := func(i, set, leg int) {
-		t.Times.Legs = append(t.Times.Legs, LegTime{Set: set, Leg: leg, Span: span(legFrom, i)})
-		legFrom = -1
-		if t.setWinner != nil || t.over {
-			t.Times.Sets = append(t.Times.Sets, span(setFrom, i))
-			setFrom = -1
-		}
+	span := func(from int) Span {
+		return Span{Start: l.Entries[from].CreatedAt, End: t.Times.Game.End}
 	}
 	for i, d := range l.Entries {
 		if d.IsDart() {
@@ -133,56 +123,53 @@ func (l Log) Replay(t *Turn, dart func(i int, d throw.Dart) error) error {
 		if d.IsDart() && t.Waiting() {
 			t.Takeout()
 		}
-		t.Throwers[i] = t.Player
+		set, leg := t.Set, t.Leg
+		t.Throwers[i] = -1
 		switch {
 		case d.Leave:
-			t.Throwers[i] = -1
-			set, leg, legs := t.Set, t.Leg, t.legsWon()
 			if err := t.Leave(slices.Index(l.PlayerIDs, d.PlayerID)); err != nil {
 				return fmt.Errorf("entry %d: %w", i+1, err)
 			}
-			if t.legsWon() > legs { // leaving decided the leg, see OnLeave
-				endLeg(i, set, leg)
-			}
-			continue
 		case d.Skip:
-			t.Throwers[i] = -1
 			if len(l.PlayerIDs) > 0 && d.PlayerID != l.PlayerIDs[t.Player] {
 				return fmt.Errorf("entry %d: %w", i+1, ErrWrongThrower)
 			}
 			t.Skip()
-			continue
 		case d.Takeout:
-			// Bull-off darts are pulled out whenever the players like.
-			t.Throwers[i] = -1
 			if !t.BullingOff() {
 				t.Takeout()
 			}
-			continue
 		case t.Over():
 			return fmt.Errorf("dart %d: %w", i+1, ErrGameOver)
 		case len(l.PlayerIDs) > 0 && d.PlayerID != 0 && d.PlayerID != l.PlayerIDs[t.Player]:
 			return fmt.Errorf("dart %d: %w", i+1, ErrWrongThrower)
 		case t.BullingOff():
+			t.Throwers[i] = t.Player
 			if err := d.Validate(); err != nil {
 				return fmt.Errorf("dart %d: %w", i+1, err)
 			}
 			t.bullOffNext(t.bull.throw(i, t.Player, d))
-			continue
+		default:
+			t.Throwers[i] = t.Player
+			t.legWinner, t.setWinner = nil, nil
+			if legFrom < 0 {
+				legFrom = i
+			}
+			if setFrom < 0 {
+				setFrom = i
+			}
+			if err := dart(i, d); err != nil {
+				return err
+			}
 		}
-		t.legWinner, t.setWinner = nil, nil
-		set, leg := t.Set, t.Leg // the dart may start the next leg
-		if legFrom < 0 {
-			legFrom = i
-		}
-		if setFrom < 0 {
-			setFrom = i
-		}
-		if err := dart(i, d); err != nil {
-			return err
-		}
-		if t.legWinner != nil || t.over {
-			endLeg(i, set, leg)
+		// A skip, leave or takeout can also end a leg. Its time ends at the last dart.
+		if legFrom >= 0 && (t.legWinner != nil || t.over) {
+			t.Times.Legs = append(t.Times.Legs, LegTime{Set: set, Leg: leg, Span: span(legFrom)})
+			legFrom = -1
+			if t.setWinner != nil || t.over {
+				t.Times.Sets = append(t.Times.Sets, span(setFrom))
+				setFrom = -1
+			}
 		}
 	}
 	return nil
@@ -242,14 +229,14 @@ type Turn struct {
 func (t *Turn) Advance() {
 	t.count()
 	if t.Dart == DartsPerTurn {
-		t.endTurn(true)
+		t.endTurn(t.waitForTakeout)
 	}
 }
 
 // End counts a dart that ends the turn early, e.g. a bust.
 func (t *Turn) End() {
 	t.count()
-	t.endTurn(true)
+	t.endTurn(t.waitForTakeout)
 }
 
 // Finish counts the dart the current player finished with: they win the leg, see win.
@@ -262,7 +249,7 @@ func (t *Turn) Finish() {
 // one the winner.
 func (t *Turn) FinishFor(i int) {
 	t.count()
-	t.win(i, true)
+	t.finishLeg(i)
 }
 
 // Leader returns the player ahead of all others still in the game; of players who are
@@ -288,19 +275,16 @@ func (t *Turn) Leader(compare func(a, b int) int) int {
 // in a mode without a winner. Otherwise the next player throws: on a board after the
 // takeout (wait), else at once.
 func (t *Turn) endTurn(wait bool) {
+	next := nextPlayer
 	if t.Round == t.roundLimit && t.lastOfRound() {
 		if t.OnRoundLimit == nil {
 			t.over, t.noWinner = true, true
+			t.waiting = nothing
 			return
 		}
-		t.win(t.OnRoundLimit(), false)
-		return
+		next = t.win(t.OnRoundLimit())
 	}
-	if wait {
-		t.pass(nextPlayer)
-	} else {
-		t.do(nextPlayer)
-	}
+	t.pass(next, wait)
 }
 
 // lastOfRound reports whether the player who is up throws the last turn of the round: the
@@ -309,39 +293,33 @@ func (t *Turn) lastOfRound() bool {
 	return t.reaches(t.Player, t.nextActive(t.Player), t.starter)
 }
 
-// win lets player i win the leg, the set once they have won enough legs, and the game
-// once they have won enough sets. A leg finished with darts counts for the winner's best
-// leg (bestLeg), one decided at the round limit doesn't.
-func (t *Turn) win(i int, bestLeg bool) {
+// finishLeg counts a finish towards the best leg. Winning at the round limit skips this.
+func (t *Turn) finishLeg(i int) {
 	r := &t.Records[i]
-	if bestLeg && (r.BestLeg == 0 || t.legDarts[i] < r.BestLeg) {
+	if r.BestLeg == 0 || t.legDarts[i] < r.BestLeg {
 		r.BestLeg = t.legDarts[i]
 	}
+	t.pass(t.win(i), t.waitForTakeout)
+}
+
+// win awards the leg and returns what comes next once the board is clear.
+func (t *Turn) win(i int) afterTakeout {
+	r := &t.Records[i]
 	r.Legs++
 	r.SetLegs++
 	winner := i
 	t.legWinner, t.setWinner = &winner, nil
 	if r.SetLegs < t.legs {
-		t.pass(nextLeg)
-		return
+		return nextLeg
 	}
 	r.Sets++
 	if r.Sets >= t.sets {
 		t.Player = i // the winner, once the game is over
 		t.legWinner, t.over = nil, true
-		return
+		return nothing
 	}
 	t.setWinner = &winner
-	t.pass(nextSet)
-}
-
-// legsWon is how many legs the players have won so far, together.
-func (t *Turn) legsWon() int {
-	n := 0
-	for _, r := range t.Records {
-		n += r.Legs
-	}
-	return n
+	return nextSet
 }
 
 // count counts a dart of the current player.
@@ -352,8 +330,8 @@ func (t *Turn) count() {
 
 // pass ends the turn: then comes the next player or leg, or, when waiting for takeouts,
 // after the darts were pulled out.
-func (t *Turn) pass(next afterTakeout) {
-	if t.waitForTakeout {
+func (t *Turn) pass(next afterTakeout, wait bool) {
+	if wait {
 		t.waiting = next
 		return
 	}
@@ -441,11 +419,14 @@ func (t *Turn) Leave(i int) error {
 	}
 	if t.OnLeave != nil && !t.legOver() {
 		if winner := t.OnLeave(); winner >= 0 {
-			t.win(winner, true)
+			t.finishLeg(winner)
 			return nil
 		}
 	}
-	if t.Player == i && !t.Waiting() {
+	if t.waiting == nextPlayer {
+		// The player who left may have been the last one still due this round.
+		t.endTurn(t.waitForTakeout)
+	} else if t.Player == i && !t.Waiting() {
 		t.endTurn(false)
 	}
 	return nil

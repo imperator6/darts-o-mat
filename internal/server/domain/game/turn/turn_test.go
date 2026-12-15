@@ -585,3 +585,47 @@ func TestLeader(t *testing.T) {
 		t.Errorf("leader %d after player 1 left, want player 0", got)
 	}
 }
+
+func TestRoundLimitLeaveWhileWaiting(t *testing.T) {
+	t.Parallel()
+	tr := Log{RoundLimit: 1, WaitForTakeout: true}.Turn(3)
+	tr.OnRoundLimit = func() int { return 1 }
+	throwTurns(tr, 1)
+	tr.Takeout()
+	throwTurns(tr, 1)
+	if err := tr.Leave(2); err != nil {
+		t.Fatal(err)
+	}
+	tr.Takeout()
+	if !tr.Over() || tr.Player != 1 || tr.Waiting() || tr.Round != 1 {
+		t.Errorf("over %v, player %d, waiting %v, round %d; want player 1 to win in round 1", tr.Over(), tr.Player, tr.Waiting(), tr.Round)
+	}
+}
+
+func TestRoundLimitAfterPartialTurn(t *testing.T) {
+	t.Parallel()
+	start := time.Unix(100, 0)
+	last := start.Add(time.Minute)
+	for _, end := range []throw.Dart{{Skip: true}, {Takeout: true}} {
+		end.CreatedAt = last.Add(time.Minute)
+		log := Log{RoundLimit: 1, Sets: 2, WaitForTakeout: true, Entries: []throw.Dart{
+			{CreatedAt: start}, {CreatedAt: last}, end,
+		}}
+		tr := log.Turn(1)
+		tr.OnRoundLimit = func() int { return 0 }
+		err := log.Replay(tr, func(int, throw.Dart) error {
+			tr.Advance()
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tr.Waiting() || tr.Set != 2 {
+			t.Errorf("after %+v: waiting %v, set %d; want set 2 without a takeout", end, tr.Waiting(), tr.Set)
+		}
+		want := Span{Start: start, End: last}
+		if tr.Times.Leg(1, 1) != want || tr.Times.Set(1) != want {
+			t.Errorf("after %+v: times %+v, want leg and set from first to last dart", end, tr.Times)
+		}
+	}
+}
