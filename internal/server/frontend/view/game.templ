@@ -365,18 +365,19 @@ templ dartTiles(v service.GameView, p progress, keypad bool) {
 	{{ waiting := p.running() && !p.WaitingForTakeout && p.CurrentPlayerID != nil }}
 	<div class="grid grid-cols-3 gap-2">
 		for i := range turn.DartsPerTurn {
+			{{ next := waiting && i == len(thrown) }}
 			if i < len(thrown) {
 				@dartTile(v, thrown[i])
 			} else if j := i - len(thrown); j < len(suggestion) {
 				// The way to finish, like Autodarts shows it.
-				@freeSlot(v, addable && j == 0, waiting && j == 0, freeSlotClasses(waiting && j == 0, true), T(ctx).CheckoutSuggestion()) {
+				@freeSlot(v, addable && j == 0, next, freeSlotClasses(next, true), T(ctx).CheckoutSuggestion()) {
 					@fitText(dartLabel(T(ctx), suggestion[j]), "1.75rem")
 					if j == 0 {
 						<span class="text-[0.6rem] font-semibold uppercase tracking-widest text-amber-300/60">{ T(ctx).Checkout() }</span>
 					}
 				}
 			} else {
-				@freeSlot(v, addable && j == 0, waiting && j == 0, freeSlotClasses(waiting && j == 0, false), "") {
+				@freeSlot(v, addable && j == 0, next, freeSlotClasses(next, false), "") {
 					{ strconv.Itoa(i + 1) }
 				}
 			}
