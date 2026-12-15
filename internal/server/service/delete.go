@@ -168,7 +168,7 @@ func (s *Service) leaveEverything(ctx context.Context, a account.Account) error 
 				s.notifyTournament(t.ID)
 			}
 		} else {
-			err = s.leaveTournament(ctx, a, t, false)
+			err = s.leaveTournament(ctx, v, false)
 		}
 		if err != nil {
 			return err

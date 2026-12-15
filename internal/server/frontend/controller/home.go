@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 	"strconv"
 
 	"github.com/sj14/darts-o-mat/internal/server/auth"
@@ -143,11 +142,16 @@ func (c *Controller) leaveFirst(r *http.Request) error {
 	} else if id, ok := formID(r, "leave_tournament"); ok {
 		_, err = c.svc.LeaveTournament(ctx, acc, id)
 	}
-	gameErrors := []error{service.ErrInvalid, service.ErrNotFound, service.ErrForbidden, service.ErrAborted, turn.ErrGameOver, turn.ErrCantLeave}
-	if slices.ContainsFunc(gameErrors, func(target error) bool { return errors.Is(err, target) }) {
+	if canRetryAfterLeave(err) {
 		return nil
 	}
 	return err
+}
+
+func canRetryAfterLeave(err error) bool {
+	return errors.Is(err, service.ErrInvalid) || errors.Is(err, service.ErrNotFound) ||
+		errors.Is(err, service.ErrForbidden) || errors.Is(err, service.ErrAborted) ||
+		errors.Is(err, turn.ErrGameOver) || errors.Is(err, turn.ErrCantLeave)
 }
 
 // formID is the ID in the form's field, false without one.

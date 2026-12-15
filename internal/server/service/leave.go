@@ -52,11 +52,11 @@ func (s *Service) LeaveGame(ctx context.Context, acc account.Account, gameID int
 		return GameView{}, fmt.Errorf("%w: you left the game already", ErrInvalid)
 	}
 	if v.Game.TournamentID != nil {
-		t, err := s.store.GetTournament(ctx, *v.Game.TournamentID)
+		tv, err := s.Tournament(ctx, acc, *v.Game.TournamentID)
 		if err != nil {
 			return GameView{}, err
 		}
-		if err := s.leaveTournament(ctx, acc, t, true); err != nil {
+		if err := s.leaveTournament(ctx, tv, true); err != nil {
 			return GameView{}, err
 		}
 		return s.Game(ctx, acc, gameID)
@@ -148,25 +148,21 @@ func (s *Service) LeaveTournament(ctx context.Context, acc account.Account, id i
 		return TournamentView{}, err
 	}
 	defer unlock()
-	t, err := s.store.GetTournament(ctx, id)
-	if err != nil {
-		return TournamentView{}, err
-	}
-	v, err := s.tournamentView(ctx, acc, t)
+	v, err := s.Tournament(ctx, acc, id)
 	if err != nil {
 		return TournamentView{}, err
 	}
 	switch {
 	case v.Invited:
 		return TournamentView{}, ErrForbidden // decline the invitation instead
-	case t.Aborted():
+	case v.Tournament.Aborted():
 		return TournamentView{}, ErrAborted
 	case v.State.Over:
 		return TournamentView{}, fmt.Errorf("%w: the tournament is over", ErrInvalid)
 	case v.HasLeft:
 		return TournamentView{}, fmt.Errorf("%w: you left the tournament already", ErrInvalid)
 	}
-	if err := s.leaveTournament(ctx, acc, t, true); err != nil {
+	if err := s.leaveTournament(ctx, v, true); err != nil {
 		return TournamentView{}, err
 	}
 	// Read it again: leaving may have aborted it. From the lobby the account is no longer in
@@ -181,11 +177,8 @@ func (s *Service) LeaveTournament(ctx context.Context, acc account.Account, id i
 // leaveTournament is the leaving of a tournament that isn't over. The caller holds the lock (s.lock).
 // Only if the player chose to leave (voluntary) a running tournament counts as left in
 // their statistics, not when their account is deleted.
-func (s *Service) leaveTournament(ctx context.Context, acc account.Account, t tournament.Tournament, voluntary bool) error {
-	v, err := s.tournamentView(ctx, acc, t)
-	if err != nil {
-		return err
-	}
+func (s *Service) leaveTournament(ctx context.Context, v TournamentView, voluntary bool) error {
+	t := v.Tournament
 	if !v.Started { // still in the lobby
 		for _, id := range v.Mine {
 			if err := s.store.RemoveTournamentParticipant(ctx, t.ID, id); err != nil {
@@ -234,7 +227,7 @@ func (s *Service) withdraw(ctx context.Context, t tournament.Tournament, playerI
 		return err
 	}
 	for _, g := range games {
-		if !slices.ContainsFunc(g.PlayerIDs(), func(id int64) bool { return slices.Contains(playerIDs, id) }) {
+		if !sharePlayer(g.PlayerIDs(), playerIDs) {
 			continue
 		}
 		v, err := s.build(ctx, g)

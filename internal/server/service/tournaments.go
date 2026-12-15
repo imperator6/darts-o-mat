@@ -169,13 +169,22 @@ func (s *Service) StartMatch(ctx context.Context, acc account.Account, id int64,
 	return s.Game(ctx, acc, g.ID)
 }
 
+func sharePlayer(a, b []int64) bool {
+	for _, id := range a {
+		if slices.Contains(b, id) {
+			return true
+		}
+	}
+	return false
+}
+
 // completePrevious completes the games of the tournament that are over but can still be
 // corrected and that one of the match's players played in: starting the next match accepts
 // them (user's decision 2026-10-20), also for the player who doesn't start it. Whoever won
 // them is in the match already. The caller holds the lock (s.lock).
 func (s *Service) completePrevious(ctx context.Context, st tournament.State, m tournament.Match) error {
 	for _, prev := range st.Matches {
-		if prev.Result == nil || !prev.Result.Unconfirmed || !slices.ContainsFunc(m.PlayerIDs[:], func(id int64) bool { return slices.Contains(prev.PlayerIDs[:], id) }) {
+		if prev.Result == nil || !prev.Result.Unconfirmed || !sharePlayer(m.PlayerIDs[:], prev.PlayerIDs[:]) {
 			continue
 		}
 		g, err := s.store.GetGame(ctx, prev.Result.GameID)

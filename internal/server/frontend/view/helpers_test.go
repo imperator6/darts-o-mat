@@ -436,11 +436,11 @@ func TestFreeThrowLeaveEndsForTheLastOne(t *testing.T) {
 	}
 	texts := textsOf(i18n.English)
 
-	if got := leaveLabel(texts, view(nil)); got != texts.LeaveGame() {
+	if got, _ := leaveTexts(texts, view(nil)); got != texts.LeaveGame() {
 		t.Errorf("with the other player in: %q, want %q", got, texts.LeaveGame())
 	}
 	alone := view([]throw.Dart{{PlayerID: 2, Leave: true}})
-	if got := leaveLabel(texts, alone); got != texts.EndGame() {
+	if got, _ := leaveTexts(texts, alone); got != texts.EndGame() {
 		t.Errorf("after the other player left: %q, want %q", got, texts.EndGame())
 	}
 	if got := LeaveConfirm(texts, alone); got != texts.EndGameConfirm() {

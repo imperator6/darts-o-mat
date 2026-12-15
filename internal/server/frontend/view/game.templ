@@ -176,8 +176,9 @@ templ lobby(v service.GameView, errMsg string) {
 // game of one account alone that is what ending it means, and it says so. It is a form of
 // its own: afterwards the page shows the game, or the start page from the lobby.
 templ leaveButton(v service.GameView) {
-	<form method="post" action={ templ.URL(gameURL(v.Game.ID, "/leave")) } data-confirm={ LeaveConfirm(T(ctx), v) } onsubmit="return confirm(this.dataset.confirm)">
-		<button type="submit" class="rounded-full border border-board-red/50 px-3 py-1 text-sm font-semibold text-red-300 transition hover:bg-board-red/20">{ leaveLabel(T(ctx), v) }</button>
+	{{ label, confirm := leaveTexts(T(ctx), v) }}
+	<form method="post" action={ templ.URL(gameURL(v.Game.ID, "/leave")) } data-confirm={ confirm } onsubmit="return confirm(this.dataset.confirm)">
+		<button type="submit" class="rounded-full border border-board-red/50 px-3 py-1 text-sm font-semibold text-red-300 transition hover:bg-board-red/20">{ label }</button>
 	</form>
 }
 
