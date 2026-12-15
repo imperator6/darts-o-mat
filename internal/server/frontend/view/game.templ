@@ -362,20 +362,21 @@ templ botLock(v service.GameView, p progress) {
 templ dartTiles(v service.GameView, p progress, keypad bool) {
 	{{ thrown, suggestion := turnDarts(v, p), checkoutSuggestion(v, p) }}
 	{{ addable := mayAddDart(v, p) && !keypad && !p.WaitingForTakeout }}
+	{{ waiting := p.running() && !p.WaitingForTakeout && p.CurrentPlayerID != nil }}
 	<div class="grid grid-cols-3 gap-2">
 		for i := range turn.DartsPerTurn {
 			if i < len(thrown) {
 				@dartTile(v, thrown[i])
 			} else if j := i - len(thrown); j < len(suggestion) {
 				// The way to finish, like Autodarts shows it.
-				@freeSlot(v, addable && j == 0, "@container flex h-14 flex-col items-center justify-center rounded-xl border-2 border-dashed border-amber-400/60 bg-amber-400/5 px-2 font-number text-amber-300 sm:h-16", T(ctx).CheckoutSuggestion()) {
+				@freeSlot(v, addable && j == 0, waiting && j == 0, freeSlotClasses(waiting && j == 0, true), T(ctx).CheckoutSuggestion()) {
 					@fitText(dartLabel(T(ctx), suggestion[j]), "1.75rem")
 					if j == 0 {
 						<span class="text-[0.6rem] font-semibold uppercase tracking-widest text-amber-300/60">{ T(ctx).Checkout() }</span>
 					}
 				}
 			} else {
-				@freeSlot(v, addable && j == 0, "flex h-14 items-center justify-center rounded-xl border-2 border-dashed border-white/15 font-number text-3xl text-white/20 sm:h-16", "") {
+				@freeSlot(v, addable && j == 0, waiting && j == 0, freeSlotClasses(waiting && j == 0, false), "") {
 					{ strconv.Itoa(i + 1) }
 				}
 			}
@@ -971,15 +972,25 @@ templ dartLink(v service.GameView, d throw.Dart) {
 
 // freeSlot is a place of the visit that has no dart yet; with add it is the button that
 // shows the keypad for a dart the cameras missed.
-templ freeSlot(v service.GameView, add bool, classes, title string) {
+templ freeSlot(v service.GameView, add, next bool, classes, title string) {
 	if add {
 		<button type="button" class={ classes, "cursor-pointer transition hover:border-white/50 hover:text-white/50" } title={ T(ctx).EnterDart() } hx-get={ gameURL(v.Game.ID, "/keypad") } hx-target="#board" hx-swap="outerHTML">
 			{ children... }
+			@nextDartBorder(next)
 		</button>
 	} else {
 		<span class={ classes } title={ title }>
 			{ children... }
+			@nextDartBorder(next)
 		</span>
+	}
+}
+
+templ nextDartBorder(next bool) {
+	if next {
+		<svg class="dart-border pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden="true">
+			<rect width="100%" height="100%" rx="10" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="6 6"></rect>
+		</svg>
 	}
 }
 

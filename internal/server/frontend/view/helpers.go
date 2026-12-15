@@ -853,6 +853,26 @@ func setDuration(st turn.State, set, leg int) time.Duration {
 	return st.Times.Set(set).Duration()
 }
 
+// freeSlotClasses styles an empty dart tile. The next dart inherits the player's
+// accent color from the current player's card, also when it shows a checkout target.
+func freeSlotClasses(next, suggestion bool) string {
+	classes := "flex h-14 items-center justify-center rounded-xl border-2 font-number sm:h-16"
+	if suggestion {
+		classes += " @container flex-col px-2"
+	} else {
+		classes += " text-3xl"
+	}
+	switch {
+	case next:
+		classes += " relative border-transparent bg-white/5 text-[var(--glow-color)]"
+	case suggestion:
+		classes += " border-dashed border-amber-400/60 bg-amber-400/5 text-amber-300"
+	default:
+		classes += " border-dashed border-white/15 text-white/20"
+	}
+	return classes
+}
+
 // accent is how a player's accent color looks on the card of the player who is up.
 // Tailwind only finds whole class names, so every color is written out.
 type accent struct {
