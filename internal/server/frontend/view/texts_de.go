@@ -1,6 +1,7 @@
 package view
 
 import (
+	"fmt"
 	"math"
 	"strconv"
 	"strings"
@@ -832,3 +833,11 @@ func (textsDE) ErrTrainingRange() string {
 }
 
 func (textsDE) ErrTrainingTarget() string { return "Wähle mindestens eine Feldart oder Bull." }
+
+func (textsDE) TrainingGoalCount(n int) string { return strconv.Itoa(n) + " Ziele zum Abräumen" }
+func (textsDE) TrainingGoalScoring() string {
+	return "Am Rundenlimit gewinnt, wer die meisten verschiedenen Ziele getroffen hat. Wiederholte Treffer zählen für die Trefferquote und für den Zielwechsel nach Treffern. Jedes Ziel zählt einmal für den Spielstand."
+}
+func (textsDE) TrainingGoalLimit(n int) string {
+	return fmt.Sprintf("Bei einem Ziel pro Runde entscheidet das Limit von %d Runden über das Leg. Wähle weniger Ziele oder wechsle nach Treffern, damit alle Ziele erreichbar sind.", n)
+}

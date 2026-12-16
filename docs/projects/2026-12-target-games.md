@@ -6,9 +6,9 @@ The [server rules](../../internal/server/AGENTS.md#game-state) describe the curr
 
 ## 1. Explain the goal and round limit before play
 
-- [ ] Give [segment training](../../internal/server/domain/game/segmenttraining/segmenttraining.go) one calculation for the goal used by both replay and the player cards. Reuse the selected fields during replay.
-- [ ] In the start form, show the number of distinct targets when every target is required. With one target per round, warn if that count exceeds the round limit. Offer a smaller pool or a change after hits. Keep the game playable because scoring at the limit is a valid way to compete.
-- [ ] Explain the score at the limit in both languages. In an all-target game a repeat advances a hit-based target change and counts for accuracy, but adds no new target to the player's score.
+- [x] Give [segment training](../../internal/server/domain/game/segmenttraining/segmenttraining.go) one calculation for the goal used by both replay and the player cards. Reuse the selected fields during replay.
+- [x] In the start form, show the number of distinct targets when every target is required. With one target per round, warn if that count exceeds the round limit. Offer a smaller pool or a change after hits. Keep the game playable because scoring at the limit is a valid way to compete.
+- [x] Explain the score at the limit in both languages. In an all-target game a repeat advances a hit-based target change and counts for accuracy, but adds no new target to the player's score.
 
 **Done when** selecting six field types across 20 numbers plus bull shows 121 targets. With a 100-round limit and one target per round, players see why the limit will decide the leg. A 20-target game over 20 rounds shows no such warning.
 

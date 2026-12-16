@@ -104,3 +104,23 @@ func TestTrainingGameAndUndo(t *testing.T) {
 	check(site.do("POST", path+"/darts", url.Values{"number": {"19"}, "segment": {"triple"}}), 20, 1)
 	check(site.do("POST", path+"/undo", nil), 19, 0)
 }
+
+func TestTrainingGoalPreview(t *testing.T) {
+	t.Parallel()
+	site := newBotSite(t)
+	for _, tc := range []struct {
+		query   string
+		count   string
+		warning bool
+	}{
+		{"&inner=on&outer=on&single=on&double=on&triple=on&any=on&bull=on&round_limit=100", "121 targets", true},
+		{"&any=on&round_limit=20", "20 targets", false},
+		{"&any=on&round_limit=10&after_hits=1", "20 targets", false},
+	} {
+		w := site.do(http.MethodGet, "/training/goal?mode=segment_training&hits=all"+tc.query, nil)
+		body := strings.ToLower(w.Body.String())
+		if w.Code != http.StatusOK || !strings.Contains(body, tc.count) || strings.Contains(body, "will be decided") != tc.warning {
+			t.Errorf("%s: status %d, body %s", tc.query, w.Code, body)
+		}
+	}
+}

@@ -439,6 +439,15 @@ templ newGame(m HomeModel) {
 							</div>
 						}
 						@trainingOptions(rules)
+						<div
+							hx-get="/training/goal"
+							hx-trigger="change from:closest form"
+							hx-include="closest form"
+							hx-sync="this:replace"
+							aria-live="polite"
+						>
+							@TrainingGoal(rules, m.Settings.WithDefaults().RoundLimit)
+						</div>
 						@commonOptions(m, T(ctx).SegmentTraining())
 					</form>
 				case game.ModeCricket:
@@ -590,4 +599,16 @@ templ trainingOptions(r segmenttraining.Settings) {
 			}
 		</div>
 	</details>
+}
+
+// TrainingGoal previews the goal using the same rules as the replay.
+templ TrainingGoal(r segmenttraining.Settings, roundLimit int) {
+	if r.AllTargets && r.Validate() == nil {
+		{{ count := r.Goal() }}
+		<p class="font-semibold">{ T(ctx).TrainingGoalCount(count) }</p>
+		<p class="text-sm text-white/70">{ T(ctx).TrainingGoalScoring() }</p>
+		if r.AfterHits == 0 && count > roundLimit {
+			<p class="mt-2 text-sm text-amber-300">{ T(ctx).TrainingGoalLimit(roundLimit) }</p>
+		}
+	}
 }

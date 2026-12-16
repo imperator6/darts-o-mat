@@ -127,7 +127,14 @@ func (s Settings) Goal() int {
 	if !s.AllTargets {
 		return s.Hits
 	}
-	return len(s.fields())
+	return s.goalForFields(s.fields())
+}
+
+func (s Settings) goalForFields(fields []Target) int {
+	if s.AllTargets {
+		return len(fields)
+	}
+	return s.Hits
 }
 
 func (s Settings) fields() []Target {
@@ -246,9 +253,8 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 		return State{}, err
 	}
 	fields := s.fields()
-	rules := targets.Rules{Goal: s.Hits, Target: s.selector(log.GameID, fields)}
+	rules := targets.Rules{Goal: s.goalForFields(fields), Target: s.selector(log.GameID, fields)}
 	if s.AllTargets {
-		rules.Goal = len(fields)
 		rules.Score = targets.DistinctTargets
 	}
 	if s.MultiplierSkips {

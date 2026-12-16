@@ -374,6 +374,9 @@ type Texts interface {
 	TrainingShared() string
 	TrainingChange() string
 	TrainingAll() string
+	TrainingGoalCount(int) string
+	TrainingGoalScoring() string
+	TrainingGoalLimit(int) string
 	TrainingSkips() string
 	TrainingHint() string
 	TrainingEachRound() string

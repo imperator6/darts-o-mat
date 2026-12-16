@@ -306,3 +306,13 @@ func (c *Controller) showHomeFriends(w http.ResponseWriter, r *http.Request) {
 	}
 	render(w, r, http.StatusOK, view.HomeFriends(list.Friends))
 }
+
+func (c *Controller) trainingGoal(w http.ResponseWriter, r *http.Request) {
+	g, err := gameFromForm(r)
+	rules, ok := g.Rules.(*segmenttraining.Settings)
+	if err != nil || !ok {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	render(w, r, http.StatusOK, view.TrainingGoal(*rules, g.Settings.WithDefaults().RoundLimit))
+}

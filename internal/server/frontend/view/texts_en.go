@@ -1,6 +1,7 @@
 package view
 
 import (
+	"fmt"
 	"math"
 	"strconv"
 	"time"
@@ -855,3 +856,11 @@ func (textsEN) ErrTrainingRange() string {
 }
 
 func (textsEN) ErrTrainingTarget() string { return "Choose at least one target field or Bull." }
+
+func (textsEN) TrainingGoalCount(n int) string { return strconv.Itoa(n) + " Targets to hit" }
+func (textsEN) TrainingGoalScoring() string {
+	return "At the round limit, whoever hit the most distinct targets wins. Repeat hits count towards accuracy and any hit-based target change. Each target adds to your score once."
+}
+func (textsEN) TrainingGoalLimit(n int) string {
+	return fmt.Sprintf("With one target per round, the leg will be decided at the limit of %d rounds. Choose fewer targets or change targets after hits to make it possible to hit them all.", n)
+}
