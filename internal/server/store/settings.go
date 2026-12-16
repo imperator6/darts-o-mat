@@ -38,7 +38,7 @@ var modeTables = map[game.Mode]modeTable{
 			return row.ID, err
 		},
 		load: func(ctx context.Context, db *database, by map[int64][]*game.Settings) error {
-			rows, err := list(ctx, db.X01.Where(ant.In(&x01Cols.ID, settingsIDs(by)...)))
+			rows, err := listRows(ctx, db.X01.Where(ant.In(&x01Cols.ID, settingsIDs(by)...)))
 			if err != nil {
 				return err
 			}
@@ -59,7 +59,7 @@ var modeTables = map[game.Mode]modeTable{
 			return row.ID, err
 		},
 		load: func(ctx context.Context, db *database, by map[int64][]*game.Settings) error {
-			rows, err := list(ctx, db.AroundTheClock.Where(ant.In(&aroundTheClockCols.ID, settingsIDs(by)...)))
+			rows, err := listRows(ctx, db.AroundTheClock.Where(ant.In(&aroundTheClockCols.ID, settingsIDs(by)...)))
 			if err != nil {
 				return err
 			}
@@ -80,7 +80,7 @@ var modeTables = map[game.Mode]modeTable{
 			return row.ID, err
 		},
 		load: func(ctx context.Context, db *database, by map[int64][]*game.Settings) error {
-			rows, err := list(ctx, db.Cricket.Where(ant.In(&cricketCols.ID, settingsIDs(by)...)))
+			rows, err := listRows(ctx, db.Cricket.Where(ant.In(&cricketCols.ID, settingsIDs(by)...)))
 			if err != nil {
 				return err
 			}
@@ -101,7 +101,7 @@ var modeTables = map[game.Mode]modeTable{
 			return row.ID, err
 		},
 		load: func(ctx context.Context, db *database, by map[int64][]*game.Settings) error {
-			rows, err := list(ctx, db.FreeThrow.Where(ant.In(&freeThrowCols.ID, settingsIDs(by)...)))
+			rows, err := listRows(ctx, db.FreeThrow.Where(ant.In(&freeThrowCols.ID, settingsIDs(by)...)))
 			if err != nil {
 				return err
 			}

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
-	"github.com/skudra-go/ant"
 )
 
 var (
@@ -52,12 +51,6 @@ type Account struct {
 	// Disabled accounts can't log in; an admin disables and enables them. Admins can't be
 	// disabled.
 	Disabled bool `ant:"default=false" json:"-"`
-}
-
-func (Account) Configure(b *ant.ModelBuilder[Account]) {
-	b.Table("accounts")
-	f := ant.Fields[Account]()
-	b.Index(&f.Email).Name("accounts_email_key").Unique().Where("email <> ''")
 }
 
 // NormalizeUsername makes usernames case-insensitive.
@@ -107,13 +100,6 @@ type Session struct {
 	ExpiresAt time.Time
 }
 
-func (Session) Configure(b *ant.ModelBuilder[Session]) {
-	b.Table("sessions")
-	b.Key(&ant.Fields[Session]().TokenHash).NotGenerated()
-	f := ant.Fields[Session]()
-	b.Index(&f.ExpiresAt).Name("sessions_expires_at")
-}
-
 type FriendshipStatus string
 
 const (
@@ -128,12 +114,6 @@ type Friendship struct {
 	AddresseeID int64
 	Status      FriendshipStatus
 	CreatedAt   time.Time `ant:"default=current_timestamp"`
-}
-
-func (Friendship) Configure(b *ant.ModelBuilder[Friendship]) {
-	b.Table("friendships")
-	f := ant.Fields[Friendship]()
-	b.CompositeKey(ant.F(&f.RequesterID), ant.F(&f.AddresseeID))
 }
 
 // Other returns the account on the other side of the friendship.

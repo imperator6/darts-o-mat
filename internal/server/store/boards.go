@@ -21,7 +21,7 @@ func (boardRow) Configure(b *ant.ModelBuilder[boardRow]) {
 	b.Column(&boardCols.Warnings).Type("VARCHAR").Nullable()
 }
 
-func (row boardRow) board() board.Board {
+func (row boardRow) domain() board.Board {
 	b := row.Board
 	b.Warnings = warning.List(row.Warnings)
 	return b
@@ -57,28 +57,16 @@ func (store *Store) CreateBoard(ctx context.Context, b *board.Board) error {
 	if err := store.db.Boards.Insert(ctx, &row); err != nil {
 		return err
 	}
-	*b = row.board()
+	*b = row.domain()
 	return nil
 }
 
 func (store *Store) ListBoards(ctx context.Context, accountID int64) ([]board.Board, error) {
-	rows, err := list(ctx, store.db.Boards.Where(ant.Eq(&boardCols.AccountID, accountID)).OrderBy(&boardCols.ID))
-	if err != nil {
-		return nil, err
-	}
-	boards := make([]board.Board, len(rows))
-	for i, row := range rows {
-		boards[i] = row.board()
-	}
-	return boards, nil
+	return list(ctx, store.db.Boards.Where(ant.Eq(&boardCols.AccountID, accountID)).OrderBy(&boardCols.ID))
 }
 
 func (store *Store) GetBoard(ctx context.Context, id int64) (board.Board, error) {
-	row, err := store.db.Boards.Find(ctx, id)
-	if err != nil {
-		return board.Board{}, notFound(err)
-	}
-	return row.board(), nil
+	return oneDomain(store.db.Boards.Find(ctx, id))
 }
 
 // DeleteBoard deletes a board of the account, ErrNotFound if the account has no such board.
@@ -108,7 +96,7 @@ func (store *Store) SetBoardToken(ctx context.Context, boardID int64, tokenHash 
 		if _, err := tx.BoardTokens.Where(ant.Eq(&boardTokenCols.BoardID, boardID)).Delete(ctx); err != nil {
 			return err
 		}
-		return tx.BoardTokens.Insert(ctx, &board.Token{BoardID: boardID, TokenHash: tokenHash})
+		return tx.BoardTokens.Insert(ctx, &boardTokenRow{BoardID: boardID, TokenHash: tokenHash})
 	})
 }
 

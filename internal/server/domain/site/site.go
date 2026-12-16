@@ -2,8 +2,6 @@
 // admin changes and the numbers about the server.
 package site
 
-import "github.com/skudra-go/ant"
-
 // Settings are the admin's settings of the server, one row in the database.
 type Settings struct {
 	// ID is always 1: there is one row.
@@ -14,9 +12,4 @@ type Settings struct {
 	// Captcha makes registering check that the visitor is a person, if the server has the
 	// keys of the check; without them it does nothing. On until the admin turns it off.
 	Captcha bool `ant:"default=true"`
-}
-
-func (Settings) Configure(b *ant.ModelBuilder[Settings]) {
-	b.Table("site_settings")
-	b.Key(&ant.Fields[Settings]().ID).NotGenerated()
 }

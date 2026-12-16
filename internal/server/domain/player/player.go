@@ -5,8 +5,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/skudra-go/ant"
 )
 
 // Colors are the accent colors a player can have, by name; the web interface knows how
@@ -30,10 +28,6 @@ type Player struct {
 	// name is gone and the player belongs to nobody, but the games and darts stay, so the
 	// statistics of the others don't change. It is shown as "deleted player".
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-}
-
-func (Player) Configure(b *ant.ModelBuilder[Player]) {
-	b.Table("players")
 }
 
 // Deleted reports whether the player was deleted.

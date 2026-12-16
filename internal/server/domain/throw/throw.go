@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
-	"github.com/skudra-go/ant"
 )
 
 // Dart is an entry of a game's log, in the order it happened: a dart thrown, or the
@@ -38,12 +37,6 @@ type Dart struct {
 	// CreatedAt is when the entry was made (for the cameras: when the dart was thrown).
 	// A leg, set or game lasts from its first dart to its last (turn.Span).
 	CreatedAt time.Time `ant:"default=current_timestamp" json:"created_at,omitzero"`
-}
-
-func (Dart) Configure(b *ant.ModelBuilder[Dart]) {
-	b.Table("darts")
-	f := ant.Fields[Dart]()
-	b.Index(&f.GameID).Name("darts_game_id")
 }
 
 // IsDart reports whether the entry of a game's log is a dart, and not a takeout, a

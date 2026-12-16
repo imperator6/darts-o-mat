@@ -1,7 +1,5 @@
 package player
 
-import "github.com/skudra-go/ant"
-
 // MinRatings is how many thumbs, from different players, a player needs before others see the share of the good
 // ones: with fewer one angry loser would be the whole picture.
 const MinRatings = 3
@@ -15,13 +13,6 @@ type Rating struct {
 	RaterID int64 `json:"-"`
 	RatedID int64 `json:"player_id"`
 	Up      bool  `json:"up"`
-}
-
-func (Rating) Configure(b *ant.ModelBuilder[Rating]) {
-	b.Table("ratings")
-	f := ant.Fields[Rating]()
-	b.CompositeKey(ant.F(&f.GameID), ant.F(&f.RaterID), ant.F(&f.RatedID))
-	b.Index(&f.RatedID).And(&f.RaterID).And(&f.GameID).Name("ratings_rated_id_rater_id_game_id")
 }
 
 // Reputation is the thumbs a player got from others.

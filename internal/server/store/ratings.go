@@ -11,7 +11,7 @@ import (
 func (store *Store) SetRating(ctx context.Context, r player.Rating) error {
 	f := ratingCols
 	conflict := ant.OnConflict(&f.GameID).And(ant.F(&f.RaterID)).And(ant.F(&f.RatedID))
-	_, err := store.db.Ratings.Upsert(ctx, &r, conflict.DoUpdate(ant.F(&f.Up)))
+	_, err := store.db.Ratings.Upsert(ctx, (*ratingRow)(&r), conflict.DoUpdate(ant.F(&f.Up)))
 	return err
 }
 

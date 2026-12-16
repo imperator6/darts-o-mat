@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/skudra-go/ant"
 )
 
 // Format is how the players meet.
@@ -50,12 +49,6 @@ type Participant struct {
 	CreatedAt time.Time  `ant:"default=current_timestamp" json:"-"`
 }
 
-func (Participant) Configure(b *ant.ModelBuilder[Participant]) {
-	b.Table("tournament_players")
-	f := ant.Fields[Participant]()
-	b.CompositeKey(ant.F(&f.TournamentID), ant.F(&f.PlayerID))
-}
-
 // Tournament holds what is needed to compute its state: the format, the settings of
 // its games and the players in the order of the draw (the seeds of the bracket).
 type Tournament struct {
@@ -79,10 +72,6 @@ type Tournament struct {
 	// CompletedAt is set once the tournament was seen completed: over, and all its games
 	// completed (State.Completed); then nothing about it can change anymore.
 	CompletedAt *time.Time `json:"completed_at,omitempty"`
-}
-
-func (Tournament) Configure(b *ant.ModelBuilder[Tournament]) {
-	b.Table("tournaments")
 }
 
 // PlayerIDs returns the players in the order of the draw.

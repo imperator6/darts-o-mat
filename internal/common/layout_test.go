@@ -16,9 +16,10 @@ const module = "github.com/sj14/darts-o-mat/internal/"
 func TestImports(t *testing.T) {
 	t.Parallel()
 	forbidden := map[string][]string{
-		"common": {"server", "cam"},
-		"server": {"cam"},
-		"cam":    {"server"},
+		"common":        {module + "server", module + "cam"},
+		"server":        {module + "cam"},
+		"cam":           {module + "server"},
+		"server/domain": {"github.com/skudra-go/ant"},
 	}
 	for dir, others := range forbidden {
 		err := filepath.WalkDir(filepath.Join("..", dir), func(path string, d fs.DirEntry, err error) error {
@@ -30,9 +31,9 @@ func TestImports(t *testing.T) {
 				return err
 			}
 			for _, imp := range f.Imports {
-				p := strings.Trim(imp.Path.Value, `"`)
+				p := strings.Trim(imp.Path.Value, "`\"")
 				for _, other := range others {
-					if p == module+other || strings.HasPrefix(p, module+other+"/") {
+					if p == other || strings.HasPrefix(p, other+"/") {
 						t.Errorf("%s imports %s: %s must not depend on %s", path, p, dir, other)
 					}
 				}

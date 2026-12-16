@@ -9,8 +9,6 @@ import (
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
-
-	"github.com/skudra-go/ant"
 )
 
 // MaxLegs is the most legs a game (or a set) can need to win, MaxSets the most sets.
@@ -203,14 +201,6 @@ type Participant struct {
 	CreatedAt   time.Time `ant:"default=current_timestamp" json:"-"`
 }
 
-func (Participant) Configure(b *ant.ModelBuilder[Participant]) {
-	b.Table("game_players")
-	f := ant.Fields[Participant]()
-	b.CompositeKey(ant.F(&f.GameID), ant.F(&f.PlayerID))
-	b.Index(&f.BoardID).Name("game_players_board_id")
-	b.Index(&f.PlayerID).Name("game_players_player_id")
-}
-
 // Game holds what is needed to replay a game: its settings and the players in throwing
 // order. The darts are stored separately and the current state is computed with Play.
 type Game struct {
@@ -242,12 +232,6 @@ type Game struct {
 	// RematchOf is the finished game this one is the rematch of (service.Rematch), nil for
 	// any other game. A game has at most one rematch.
 	RematchOf *int64 `json:"rematch_of,omitempty"`
-}
-
-func (Game) Configure(b *ant.ModelBuilder[Game]) {
-	b.Table("games")
-	f := ant.Fields[Game]()
-	b.Index(&f.RematchOf).Name("games_rematch_of").Unique()
 }
 
 // PlayerIDs returns the players in throwing order.

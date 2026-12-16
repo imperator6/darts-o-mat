@@ -9,7 +9,7 @@ import (
 )
 
 func (store *Store) StorePlayer(ctx context.Context, p *player.Player) error {
-	return store.db.Players.Insert(ctx, p)
+	return store.db.Players.Insert(ctx, (*playerRow)(p))
 }
 
 // SetPlayerColor stores a player's accent color, empty for the default.

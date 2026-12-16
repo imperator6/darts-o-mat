@@ -19,13 +19,13 @@ func (store *Store) CreateGame(ctx context.Context, g *game.Game) error {
 		if err := saveSettings(ctx, tx, &g.Settings); err != nil {
 			return err
 		}
-		if err := tx.Games.Insert(ctx, g); err != nil {
+		if err := tx.Games.Insert(ctx, (*gameRow)(g)); err != nil {
 			return err
 		}
 		for i := range g.Participants {
 			p := &g.Participants[i]
 			p.GameID, p.Position = g.ID, i
-			if err := tx.GamePlayers.Insert(ctx, p); err != nil {
+			if err := tx.GamePlayers.Insert(ctx, (*gamePlayerRow)(p)); err != nil {
 				return err
 			}
 			if err := markBoardUsed(ctx, tx, p.BoardID, g.CreatedAt); err != nil {
@@ -67,7 +67,7 @@ func (store *Store) loadParticipants(ctx context.Context, games []game.Game) err
 }
 
 // scanGames runs the query and loads the participants and the mode settings of the games it found.
-func (store *Store) scanGames(ctx context.Context, q *ant.Query[game.Game]) ([]game.Game, error) {
+func (store *Store) scanGames(ctx context.Context, q *ant.Query[gameRow]) ([]game.Game, error) {
 	games, err := list(ctx, q)
 	if err != nil {
 		return nil, err
@@ -310,7 +310,7 @@ func (store *Store) SetBullOffCloser(ctx context.Context, g *game.Game) error {
 }
 
 func (store *Store) AddDart(ctx context.Context, d *throw.Dart) error {
-	return store.db.Darts.Insert(ctx, d)
+	return store.db.Darts.Insert(ctx, (*dartRow)(d))
 }
 
 // ListDarts returns a game's log, darts and takeouts, in the order they happened.
@@ -358,7 +358,7 @@ func (store *Store) AddParticipant(ctx context.Context, gameID int64, p game.Par
 			return err
 		}
 		p.GameID, p.Position = gameID, last+1
-		if err := tx.GamePlayers.Insert(ctx, &p); err != nil {
+		if err := tx.GamePlayers.Insert(ctx, (*gamePlayerRow)(&p)); err != nil {
 			return err
 		}
 		return markBoardUsed(ctx, tx, p.BoardID, time.Now())

@@ -9,7 +9,7 @@ import (
 
 // SiteSettings returns the admin's settings of the server.
 func (store *Store) SiteSettings(ctx context.Context) (site.Settings, error) {
-	return one(store.db.SiteSettings.Find(ctx, int64(1)))
+	return oneDomain(store.db.SiteSettings.Find(ctx, int64(1)))
 }
 
 // SetSiteSettings stores the admin's settings of the server.

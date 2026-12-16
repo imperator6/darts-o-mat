@@ -25,7 +25,7 @@ func TestEmailIndex(t *testing.T) {
 	t.Cleanup(func() { st.Close() }) // the in-memory database is gone with it, also for -count
 	insert := func(username, email string) error {
 		a := account.Account{Username: username, Email: email, PasswordHash: "x", PlayerID: int64(len(username))}
-		return st.db.Accounts.Insert(ctx, &a)
+		return st.db.Accounts.Insert(ctx, (*accountRow)(&a))
 	}
 	if err := insert("aaa", ""); err != nil {
 		t.Fatal(err)
@@ -133,7 +133,7 @@ func TestCreateSessionDeletesExpired(t *testing.T) {
 		{TokenHash: "expired", AccountID: ben.ID, ExpiresAt: now.Add(-time.Hour)},
 		{TokenHash: "valid", AccountID: ben.ID, ExpiresAt: now.Add(time.Hour)},
 	}
-	if err := st.db.Sessions.Insert(ctx, &sessions[0], &sessions[1]); err != nil {
+	if err := st.db.Sessions.Insert(ctx, (*sessionRow)(&sessions[0]), (*sessionRow)(&sessions[1])); err != nil {
 		t.Fatal(err)
 	}
 

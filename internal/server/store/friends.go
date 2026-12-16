@@ -9,7 +9,7 @@ import (
 
 // GetFriendship returns the friendship between two accounts in either direction.
 func (store *Store) GetFriendship(ctx context.Context, a, b int64) (account.Friendship, error) {
-	return one(store.db.Friendships.Where(betweenAccounts(a, b)).First(ctx))
+	return oneDomain(store.db.Friendships.Where(betweenAccounts(a, b)).First(ctx))
 }
 
 func betweenAccounts(a, b int64) ant.Cond {
@@ -21,7 +21,7 @@ func betweenAccounts(a, b int64) ant.Cond {
 }
 
 func (store *Store) CreateFriendship(ctx context.Context, f *account.Friendship) error {
-	return store.db.Friendships.Insert(ctx, f)
+	return store.db.Friendships.Insert(ctx, (*friendshipRow)(f))
 }
 
 // AcceptFriendship accepts a pending request, ErrNotFound if there is none.

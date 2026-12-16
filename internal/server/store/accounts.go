@@ -34,11 +34,11 @@ func (store *Store) CreateAccount(ctx context.Context, a *account.Account, p *pl
 		}
 		a.Admin = !others
 
-		if err := tx.Players.Insert(ctx, p); err != nil {
+		if err := tx.Players.Insert(ctx, (*playerRow)(p)); err != nil {
 			return err
 		}
 		a.PlayerID = p.ID
-		return tx.Accounts.Insert(ctx, a)
+		return tx.Accounts.Insert(ctx, (*accountRow)(a))
 	})
 }
 
@@ -146,11 +146,11 @@ func keepAdmin(ctx context.Context, tx *database, id int64) error {
 }
 
 func (store *Store) GetAccount(ctx context.Context, id int64) (account.Account, error) {
-	return one(store.db.Accounts.Where(ant.Eq(&accountCols.ID, id)).First(ctx))
+	return oneDomain(store.db.Accounts.Where(ant.Eq(&accountCols.ID, id)).First(ctx))
 }
 
 func (store *Store) GetAccountByUsername(ctx context.Context, username string) (account.Account, error) {
-	return one(store.db.Accounts.Where(ant.Eq(&accountCols.Username, username)).First(ctx))
+	return oneDomain(store.db.Accounts.Where(ant.Eq(&accountCols.Username, username)).First(ctx))
 }
 
 // CreateSession stores a new session and deletes the sessions of all accounts that expired
@@ -160,13 +160,13 @@ func (store *Store) CreateSession(ctx context.Context, s *account.Session, now t
 		if _, err := tx.Sessions.Where(ant.Lte(&sessionCols.ExpiresAt, now)).Delete(ctx); err != nil {
 			return err
 		}
-		return tx.Sessions.Insert(ctx, s)
+		return tx.Sessions.Insert(ctx, (*sessionRow)(s))
 	})
 }
 
 // GetSession returns the session with the token hash, ErrNotFound if it doesn't exist or is expired.
 func (store *Store) GetSession(ctx context.Context, tokenHash string) (account.Session, error) {
-	s, err := one(store.db.Sessions.Find(ctx, tokenHash))
+	s, err := oneDomain(store.db.Sessions.Find(ctx, tokenHash))
 	if err != nil {
 		return s, err
 	}

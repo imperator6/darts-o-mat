@@ -6,8 +6,6 @@ import (
 	"errors"
 	"slices"
 	"unicode/utf8"
-
-	"github.com/skudra-go/ant"
 )
 
 // MaxLen is the longest text of a page, in characters.
@@ -33,11 +31,6 @@ var Names = []Name{Imprint, Privacy}
 type Page struct {
 	Name Name
 	Text string
-}
-
-func (Page) Configure(b *ant.ModelBuilder[Page]) {
-	b.Table("pages")
-	b.Key(&ant.Fields[Page]().Name).NotGenerated()
 }
 
 // Validate checks that the page is known and its text not too long.

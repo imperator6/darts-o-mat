@@ -13,7 +13,9 @@ import (
 // as it is, so storing a game twice (two requests at once) is harmless.
 func (store *Store) AddResults(ctx context.Context, results []stats.Result) error {
 	f := resultCols
-	return insertOnce(ctx, &store.db.Results, results, ant.OnConflict(&f.GameID).And(ant.F(&f.PlayerID)))
+	asRow := func(v *stats.Result) *resultRow { return (*resultRow)(v) }
+	conflict := ant.OnConflict(&f.GameID).And(ant.F(&f.PlayerID))
+	return insertOnce(ctx, &store.db.Results, results, asRow, conflict)
 }
 
 // ListResults returns the stored results of the players.
@@ -55,7 +57,9 @@ func (store *Store) ListPositions(ctx context.Context, playerID int64, mode game
 // AddTournamentResults stores the results of a tournament that is over; stored ones stay.
 func (store *Store) AddTournamentResults(ctx context.Context, results []stats.TournamentResult) error {
 	f := tournamentResultCols
-	return insertOnce(ctx, &store.db.TournamentResults, results, ant.OnConflict(&f.TournamentID).And(ant.F(&f.PlayerID)))
+	asRow := func(v *stats.TournamentResult) *tournamentResultRow { return (*tournamentResultRow)(v) }
+	conflict := ant.OnConflict(&f.TournamentID).And(ant.F(&f.PlayerID))
+	return insertOnce(ctx, &store.db.TournamentResults, results, asRow, conflict)
 }
 
 // ListTournamentResults returns the stored tournament results of the players.
@@ -66,7 +70,9 @@ func (store *Store) ListTournamentResults(ctx context.Context, playerIDs []int64
 // AddQuits stores the games or tournaments players left; one that is stored already stays.
 func (store *Store) AddQuits(ctx context.Context, quits []stats.Quit) error {
 	f := quitCols
-	return insertOnce(ctx, &store.db.Quits, quits, ant.OnConflict(&f.PlayerID).And(ant.F(&f.Tournament)).And(ant.F(&f.TargetID)))
+	asRow := func(v *stats.Quit) *quitRow { return (*quitRow)(v) }
+	conflict := ant.OnConflict(&f.PlayerID).And(ant.F(&f.Tournament)).And(ant.F(&f.TargetID))
+	return insertOnce(ctx, &store.db.Quits, quits, asRow, conflict)
 }
 
 // ListQuits returns the games and tournaments the players left.
@@ -74,13 +80,13 @@ func (store *Store) ListQuits(ctx context.Context, playerIDs []int64) ([]stats.Q
 	return list(ctx, store.db.Quits.Where(ant.In(&quitCols.PlayerID, playerIDs...)))
 }
 
-func insertOnce[T any](ctx context.Context, table *ant.Table[T], rows []T, conflict *ant.Conflict) error {
+func insertOnce[R, T any](ctx context.Context, table *ant.Table[R], rows []T, asRow func(*T) *R, conflict *ant.Conflict) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	batch := make([]*T, len(rows))
+	batch := make([]*R, len(rows))
 	for i := range rows {
-		batch[i] = &rows[i]
+		batch[i] = asRow(&rows[i])
 	}
 	_, err := table.InsertMany(ctx, batch, ant.WithConflict(conflict.DoNothing()))
 	return err

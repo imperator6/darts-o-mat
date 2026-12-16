@@ -15,13 +15,13 @@ func (store *Store) CreateTournament(ctx context.Context, t *tournament.Tourname
 		if err := saveSettings(ctx, tx, &t.Settings); err != nil {
 			return err
 		}
-		if err := tx.Tournaments.Insert(ctx, t); err != nil {
+		if err := tx.Tournaments.Insert(ctx, (*tournamentRow)(t)); err != nil {
 			return err
 		}
 		for i := range t.Participants {
 			p := &t.Participants[i]
 			p.TournamentID, p.Position = t.ID, i
-			if err := tx.TournamentPlayers.Insert(ctx, p); err != nil {
+			if err := tx.TournamentPlayers.Insert(ctx, (*tournamentPlayerRow)(p)); err != nil {
 				return err
 			}
 			if err := markBoardUsed(ctx, tx, p.BoardID, t.CreatedAt); err != nil {
@@ -33,7 +33,7 @@ func (store *Store) CreateTournament(ctx context.Context, t *tournament.Tourname
 }
 
 // scanTournaments runs the query and loads the participants and the mode settings of the tournaments it found.
-func (store *Store) scanTournaments(ctx context.Context, q *ant.Query[tournament.Tournament]) ([]tournament.Tournament, error) {
+func (store *Store) scanTournaments(ctx context.Context, q *ant.Query[tournamentRow]) ([]tournament.Tournament, error) {
 	ts, err := list(ctx, q)
 	if err != nil {
 		return nil, err
@@ -218,7 +218,7 @@ func (store *Store) AddTournamentParticipant(ctx context.Context, tournamentID i
 			return err
 		}
 		p.TournamentID, p.Position = tournamentID, last+1
-		if err := tx.TournamentPlayers.Insert(ctx, &p); err != nil {
+		if err := tx.TournamentPlayers.Insert(ctx, (*tournamentPlayerRow)(&p)); err != nil {
 			return err
 		}
 		return markBoardUsed(ctx, tx, p.BoardID, time.Now())

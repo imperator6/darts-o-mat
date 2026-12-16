@@ -12,7 +12,6 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
-	"github.com/skudra-go/ant"
 )
 
 // Record is what all modes count: games, wins, won legs and sets, the best leg and
@@ -107,13 +106,6 @@ type Result struct {
 	Hits int
 	// Cricket: marks that counted (see cricket.Stats).
 	Marks int
-}
-
-func (Result) Configure(b *ant.ModelBuilder[Result]) {
-	b.Table("game_stats")
-	f := ant.Fields[Result]()
-	b.CompositeKey(ant.F(&f.GameID), ant.F(&f.PlayerID))
-	b.Index(&f.PlayerID).Name("game_stats_player_id")
 }
 
 // Opponents narrows the statistics down to the games against people, without a bot (the
@@ -377,12 +369,6 @@ type TournamentResult struct {
 	Won          bool
 }
 
-func (TournamentResult) Configure(b *ant.ModelBuilder[TournamentResult]) {
-	b.Table("tournament_stats")
-	f := ant.Fields[TournamentResult]()
-	b.CompositeKey(ant.F(&f.TournamentID), ant.F(&f.PlayerID))
-}
-
 // record is the part of the summary every mode counts in: X01 for any other mode.
 func (s *Summary) record(mode game.Mode) *Record {
 	switch mode {
@@ -421,12 +407,6 @@ type Quit struct {
 	TargetID   int64
 	Mode       game.Mode
 	Discipline game.Discipline
-}
-
-func (Quit) Configure(b *ant.ModelBuilder[Quit]) {
-	b.Table("quits")
-	f := ant.Fields[Quit]()
-	b.CompositeKey(ant.F(&f.PlayerID), ant.F(&f.Tournament), ant.F(&f.TargetID))
 }
 
 // AddQuit adds a game or tournament the player left to the summary.

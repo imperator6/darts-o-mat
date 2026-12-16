@@ -6,15 +6,6 @@ import (
 	"strings"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
-	"github.com/sj14/darts-o-mat/internal/server/domain/account"
-	"github.com/sj14/darts-o-mat/internal/server/domain/board"
-	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/sj14/darts-o-mat/internal/server/domain/page"
-	"github.com/sj14/darts-o-mat/internal/server/domain/player"
-	"github.com/sj14/darts-o-mat/internal/server/domain/site"
-	"github.com/sj14/darts-o-mat/internal/server/domain/stats"
-	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
-	"github.com/sj14/darts-o-mat/internal/server/domain/tournament"
 	"github.com/skudra-go/ant"
 	"github.com/skudra-go/ant/dialect/postgres"
 	"github.com/skudra-go/ant/dialect/sqlite"
@@ -31,23 +22,23 @@ type Store struct {
 
 type database struct {
 	ant.Context
-	Accounts          ant.Table[account.Account]
-	Sessions          ant.Table[account.Session]
-	Friendships       ant.Table[account.Friendship]
+	Accounts          ant.Table[accountRow]
+	Sessions          ant.Table[sessionRow]
+	Friendships       ant.Table[friendshipRow]
 	Boards            ant.Table[boardRow]
-	BoardTokens       ant.Table[board.Token]
-	Players           ant.Table[player.Player]
-	Ratings           ant.Table[player.Rating]
-	Games             ant.Table[game.Game]
-	GamePlayers       ant.Table[game.Participant]
-	Tournaments       ant.Table[tournament.Tournament]
-	TournamentPlayers ant.Table[tournament.Participant]
-	Darts             ant.Table[throw.Dart]
-	Pages             ant.Table[page.Page]
-	SiteSettings      ant.Table[site.Settings]
-	Results           ant.Table[stats.Result]
-	TournamentResults ant.Table[stats.TournamentResult]
-	Quits             ant.Table[stats.Quit]
+	BoardTokens       ant.Table[boardTokenRow]
+	Players           ant.Table[playerRow]
+	Ratings           ant.Table[ratingRow]
+	Games             ant.Table[gameRow]
+	GamePlayers       ant.Table[gamePlayerRow]
+	Tournaments       ant.Table[tournamentRow]
+	TournamentPlayers ant.Table[tournamentPlayerRow]
+	Darts             ant.Table[dartRow]
+	Pages             ant.Table[pageRow]
+	SiteSettings      ant.Table[siteSettingsRow]
+	Results           ant.Table[resultRow]
+	TournamentResults ant.Table[tournamentResultRow]
+	Quits             ant.Table[quitRow]
 	ServerStarts      ant.Table[serverStart]
 	LoginFailures     ant.Table[loginFailure]
 	LastSettings      ant.Table[lastSettings]
@@ -59,23 +50,23 @@ type database struct {
 
 // These field pointers identify columns in typed queries. They never hold row data.
 var (
-	accountCols          = ant.Fields[account.Account]()
-	sessionCols          = ant.Fields[account.Session]()
-	friendshipCols       = ant.Fields[account.Friendship]()
+	accountCols          = ant.Fields[accountRow]()
+	sessionCols          = ant.Fields[sessionRow]()
+	friendshipCols       = ant.Fields[friendshipRow]()
 	boardCols            = ant.Fields[boardRow]()
-	boardTokenCols       = ant.Fields[board.Token]()
-	playerCols           = ant.Fields[player.Player]()
-	ratingCols           = ant.Fields[player.Rating]()
-	gameCols             = ant.Fields[game.Game]()
-	gamePlayerCols       = ant.Fields[game.Participant]()
-	tournamentCols       = ant.Fields[tournament.Tournament]()
-	tournamentPlayerCols = ant.Fields[tournament.Participant]()
-	dartCols             = ant.Fields[throw.Dart]()
-	pageCols             = ant.Fields[page.Page]()
-	siteSettingsCols     = ant.Fields[site.Settings]()
-	resultCols           = ant.Fields[stats.Result]()
-	tournamentResultCols = ant.Fields[stats.TournamentResult]()
-	quitCols             = ant.Fields[stats.Quit]()
+	boardTokenCols       = ant.Fields[boardTokenRow]()
+	playerCols           = ant.Fields[playerRow]()
+	ratingCols           = ant.Fields[ratingRow]()
+	gameCols             = ant.Fields[gameRow]()
+	gamePlayerCols       = ant.Fields[gamePlayerRow]()
+	tournamentCols       = ant.Fields[tournamentRow]()
+	tournamentPlayerCols = ant.Fields[tournamentPlayerRow]()
+	dartCols             = ant.Fields[dartRow]()
+	pageCols             = ant.Fields[pageRow]()
+	siteSettingsCols     = ant.Fields[siteSettingsRow]()
+	resultCols           = ant.Fields[resultRow]()
+	tournamentResultCols = ant.Fields[tournamentResultRow]()
+	quitCols             = ant.Fields[quitRow]()
 	serverStartCols      = ant.Fields[serverStart]()
 	loginFailureCols     = ant.Fields[loginFailure]()
 	lastSettingsCols     = ant.Fields[lastSettings]()
@@ -86,15 +77,28 @@ var (
 )
 
 // The service works with values. Each reads untracked rows without allocating a pointer per row.
-func list[T any](ctx context.Context, q *ant.Query[T]) ([]T, error) {
+func list[T any, R interface{ domain() T }](ctx context.Context, q *ant.Query[R]) ([]T, error) {
+	return collect(ctx, q, R.domain)
+}
+
+func listRows[T any](ctx context.Context, q *ant.Query[T]) ([]T, error) {
+	return collect(ctx, q, func(row T) T { return row })
+}
+
+func collect[R, T any](ctx context.Context, q *ant.Query[R], value func(R) T) ([]T, error) {
 	rows := []T{}
 	for row, err := range q.Each(ctx) {
 		if err != nil {
 			return nil, err
 		}
-		rows = append(rows, row)
+		rows = append(rows, value(row))
 	}
 	return rows, nil
+}
+
+func oneDomain[T any, R interface{ domain() T }](row *R, err error) (T, error) {
+	value, err := one(row, err)
+	return value.domain(), err
 }
 
 func one[T any](row *T, err error) (T, error) {

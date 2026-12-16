@@ -16,7 +16,7 @@ func (store *Store) ListPages(ctx context.Context) ([]page.Page, error) {
 // SetPage stores the text of a page, replacing the one before.
 func (store *Store) SetPage(ctx context.Context, p page.Page) error {
 	f := pageCols
-	_, err := store.db.Pages.Upsert(ctx, &p, ant.OnConflict(&f.Name).DoUpdate(ant.F(&f.Text)))
+	_, err := store.db.Pages.Upsert(ctx, (*pageRow)(&p), ant.OnConflict(&f.Name).DoUpdate(ant.F(&f.Text)))
 	return err
 }
 

@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/sj14/darts-o-mat/internal/common/warning"
-	"github.com/skudra-go/ant"
 )
 
 // Board is a physical dartboard of an account.
@@ -25,9 +24,4 @@ type Token struct {
 	BoardID   int64     `json:"board_id"`
 	TokenHash string    `ant:"unique" json:"-"`
 	CreatedAt time.Time `ant:"default=current_timestamp" json:"created_at"`
-}
-
-func (Token) Configure(b *ant.ModelBuilder[Token]) {
-	b.Table("board_tokens")
-	b.Key(&ant.Fields[Token]().BoardID).NotGenerated()
 }
