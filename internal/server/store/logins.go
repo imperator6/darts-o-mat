@@ -23,7 +23,7 @@ func (loginFailure) Configure(b *ant.ModelBuilder[loginFailure]) {
 
 // CountLoginFailures returns how many failed logins the key had after since.
 func (store *Store) CountLoginFailures(ctx context.Context, key string, since time.Time) (int, error) {
-	n, err := store.db.LoginFailures.Where(ant.Eq(&loginFailureCols.Key, key),
+	n, err := databaseOf(store).LoginFailures.Where(ant.Eq(&loginFailureCols.Key, key),
 		ant.Gt(&loginFailureCols.FailedAt, since)).Count(ctx)
 	return int(n), err
 }
@@ -31,7 +31,7 @@ func (store *Store) CountLoginFailures(ctx context.Context, key string, since ti
 // AddLoginFailure stores a failed login of the key at the time, and forgets the failures
 // of all keys that are older than forget.
 func (store *Store) AddLoginFailure(ctx context.Context, key string, at, forget time.Time) error {
-	return store.db.Tx(ctx, func(tx *database) error {
+	return databaseOf(store).Tx(ctx, func(tx *database) error {
 		if _, err := tx.LoginFailures.Where(ant.Lte(&loginFailureCols.FailedAt, forget)).Delete(ctx); err != nil {
 			return err
 		}
@@ -41,6 +41,6 @@ func (store *Store) AddLoginFailure(ctx context.Context, key string, at, forget 
 
 // ResetLoginFailures forgets the failed logins of the key.
 func (store *Store) ResetLoginFailures(ctx context.Context, key string) error {
-	_, err := store.db.LoginFailures.Where(ant.Eq(&loginFailureCols.Key, key)).Delete(ctx)
+	_, err := databaseOf(store).LoginFailures.Where(ant.Eq(&loginFailureCols.Key, key)).Delete(ctx)
 	return err
 }

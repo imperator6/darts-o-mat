@@ -9,26 +9,26 @@ import (
 )
 
 func (store *Store) StorePlayer(ctx context.Context, p *player.Player) error {
-	return store.db.Players.Insert(ctx, (*playerRow)(p))
+	return databaseOf(store).Players.Insert(ctx, (*playerRow)(p))
 }
 
 // SetPlayerColor stores a player's accent color, empty for the default.
 func (store *Store) SetPlayerColor(ctx context.Context, playerID int64, color string) error {
-	_, err := store.db.Players.Where(ant.Eq(&playerCols.ID, playerID)).Update(ctx, ant.Set(&playerCols.Color, color))
+	_, err := databaseOf(store).Players.Where(ant.Eq(&playerCols.ID, playerID)).Update(ctx, ant.Set(&playerCols.Color, color))
 	return err
 }
 
 // ListPlayers returns the player of an account followed by its guests, without its bots
 // (ListBots).
 func (store *Store) ListPlayers(ctx context.Context, accountID, playerID int64) ([]player.Player, error) {
-	return ant.Raw[player.Player](store.db, `SELECT * FROM players WHERE (id = ? OR guest_of = ?) AND NOT bot
+	return ant.Raw[player.Player](databaseOf(store), `SELECT * FROM players WHERE (id = ? OR guest_of = ?) AND NOT bot
 		ORDER BY guest_of IS NOT NULL, id`, playerID, accountID).All(ctx)
 }
 
 // ListBots returns the bots of an account, oldest first.
 func (store *Store) ListBots(ctx context.Context, accountID int64) ([]player.Player, error) {
 	f := playerCols
-	return list(ctx, store.db.Players.Where(ant.Eq(&f.GuestOf, &accountID), ant.Eq(&f.Bot, true)).OrderBy(&f.ID))
+	return list(ctx, databaseOf(store).Players.Where(ant.Eq(&f.GuestOf, &accountID), ant.Eq(&f.Bot, true)).OrderBy(&f.ID))
 }
 
 // GetPlayers returns the players with the ids, in their order; ids without a player
@@ -38,7 +38,7 @@ func (store *Store) GetPlayers(ctx context.Context, ids []int64) ([]player.Playe
 	if len(ids) == 0 {
 		return result, nil
 	}
-	found, err := list(ctx, store.db.Players.Where(ant.In(&playerCols.ID, ids...)))
+	found, err := list(ctx, databaseOf(store).Players.Where(ant.In(&playerCols.ID, ids...)))
 	if err != nil {
 		return nil, err
 	}

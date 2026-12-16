@@ -15,10 +15,11 @@ const changeLock = 0x6461727473 + 1
 // connection ends, also when the process dies. It waits until the lock is free or ctx is
 // done. SQLite is one process, there it locks nothing.
 func (store *Store) Lock(ctx context.Context) (unlock func(), err error) {
-	if store.db.Dialect().Name() != "postgres" {
+	db := databaseOf(store)
+	if db.Dialect().Name() != "postgres" {
 		return func() {}, nil
 	}
-	return advisoryLock(ctx, store.db, changeLock)
+	return advisoryLock(ctx, db, changeLock)
 }
 
 func advisoryLock(ctx context.Context, db *database, key int64) (func(), error) {

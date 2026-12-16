@@ -22,13 +22,13 @@ func (serverStart) Configure(b *ant.ModelBuilder[serverStart]) {
 // SetStarted stores that a server started at t.
 func (store *Store) SetStarted(ctx context.Context, t time.Time) error {
 	f := serverStartCols
-	_, err := store.db.ServerStarts.Upsert(ctx, &serverStart{ID: 1, StartedAt: t}, ant.OnConflict(&f.ID).DoUpdate(ant.F(&f.StartedAt)))
+	_, err := databaseOf(store).ServerStarts.Upsert(ctx, &serverStart{ID: 1, StartedAt: t}, ant.OnConflict(&f.ID).DoUpdate(ant.F(&f.StartedAt)))
 	return err
 }
 
 // Started returns when a server last started, the zero time if none did yet.
 func (store *Store) Started(ctx context.Context) (time.Time, error) {
-	s, err := store.db.ServerStarts.Find(ctx, int64(1))
+	s, err := databaseOf(store).ServerStarts.Find(ctx, int64(1))
 	if errors.Is(err, ant.ErrNotFound) {
 		return time.Time{}, nil
 	}

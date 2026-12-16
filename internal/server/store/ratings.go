@@ -11,13 +11,13 @@ import (
 func (store *Store) SetRating(ctx context.Context, r player.Rating) error {
 	f := ratingCols
 	conflict := ant.OnConflict(&f.GameID).And(ant.F(&f.RaterID)).And(ant.F(&f.RatedID))
-	_, err := store.db.Ratings.Upsert(ctx, (*ratingRow)(&r), conflict.DoUpdate(ant.F(&f.Up)))
+	_, err := databaseOf(store).Ratings.Upsert(ctx, (*ratingRow)(&r), conflict.DoUpdate(ant.F(&f.Up)))
 	return err
 }
 
 // ListRatingsBy returns the thumbs the player gave in a game.
 func (store *Store) ListRatingsBy(ctx context.Context, gameID, raterID int64) ([]player.Rating, error) {
-	return list(ctx, store.db.Ratings.Where(ant.Eq(&ratingCols.GameID, gameID), ant.Eq(&ratingCols.RaterID, raterID)))
+	return list(ctx, databaseOf(store).Ratings.Where(ant.Eq(&ratingCols.GameID, gameID), ant.Eq(&ratingCols.RaterID, raterID)))
 }
 
 // Reputations returns the thumbs the players got, by player; players without any aren't in it.

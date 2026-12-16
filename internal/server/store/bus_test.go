@@ -36,7 +36,7 @@ func TestBusPostgres(t *testing.T) {
 	// A keepalive changes the last query shown in pg_stat_activity.
 	// Identify the listener before its first ping.
 	var pid int
-	err := sender.db.DB().QueryRowContext(ctx, `SELECT pid FROM pg_stat_activity
+	err := databaseOf(sender).DB().QueryRowContext(ctx, `SELECT pid FROM pg_stat_activity
  WHERE datname=current_database() AND query='LISTEN darts_o_mat'`).Scan(&pid)
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +57,7 @@ func TestBusPostgres(t *testing.T) {
 	// After its connection is gone the listener connects again and says it may have missed
 	// notifications.
 	var terminated bool
-	if err := sender.db.DB().QueryRowContext(ctx, "SELECT pg_terminate_backend($1)", pid).Scan(&terminated); err != nil {
+	if err := databaseOf(sender).DB().QueryRowContext(ctx, "SELECT pg_terminate_backend($1)", pid).Scan(&terminated); err != nil {
 		t.Fatal(err)
 	}
 	if !terminated {

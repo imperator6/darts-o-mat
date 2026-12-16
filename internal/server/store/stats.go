@@ -15,12 +15,12 @@ func (store *Store) AddResults(ctx context.Context, results []stats.Result) erro
 	f := resultCols
 	asRow := func(v *stats.Result) *resultRow { return (*resultRow)(v) }
 	conflict := ant.OnConflict(&f.GameID).And(ant.F(&f.PlayerID))
-	return insertOnce(ctx, &store.db.Results, results, asRow, conflict)
+	return insertOnce(ctx, &databaseOf(store).Results, results, asRow, conflict)
 }
 
 // ListResults returns the stored results of the players.
 func (store *Store) ListResults(ctx context.Context, playerIDs []int64) ([]stats.Result, error) {
-	q := store.db.Results.Where(ant.In(&resultCols.PlayerID, playerIDs...)).OrderBy(&resultCols.GameID)
+	q := databaseOf(store).Results.Where(ant.In(&resultCols.PlayerID, playerIDs...)).OrderBy(&resultCols.GameID)
 	return list(ctx, q)
 }
 
@@ -30,7 +30,7 @@ func (store *Store) ListRecentResults(ctx context.Context, playerIDs []int64, mo
 	if len(playerIDs) == 0 {
 		return []stats.Result{}, nil
 	}
-	return ant.Raw[stats.Result](store.db, `SELECT * FROM (
+	return ant.Raw[stats.Result](databaseOf(store), `SELECT * FROM (
 		SELECT *, ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY game_id DESC) AS n
 		FROM game_stats WHERE player_id IN (?) AND mode = ? AND discipline = ?
 		) ranked WHERE n <= ?`, playerIDs, mode, discipline, limit).All(ctx)
@@ -51,7 +51,7 @@ func (store *Store) ListPositions(ctx context.Context, playerID int64, mode game
 		args = append(args, mode)
 	}
 	query += `) AND d.player_id = ? AND d.x IS NOT NULL AND d.y IS NOT NULL ORDER BY d.id DESC LIMIT ?`
-	return ant.Raw[dartboard.Point](store.db, query, append(args, playerID, limit)...).All(ctx)
+	return ant.Raw[dartboard.Point](databaseOf(store), query, append(args, playerID, limit)...).All(ctx)
 }
 
 // AddTournamentResults stores the results of a tournament that is over; stored ones stay.
@@ -59,12 +59,12 @@ func (store *Store) AddTournamentResults(ctx context.Context, results []stats.To
 	f := tournamentResultCols
 	asRow := func(v *stats.TournamentResult) *tournamentResultRow { return (*tournamentResultRow)(v) }
 	conflict := ant.OnConflict(&f.TournamentID).And(ant.F(&f.PlayerID))
-	return insertOnce(ctx, &store.db.TournamentResults, results, asRow, conflict)
+	return insertOnce(ctx, &databaseOf(store).TournamentResults, results, asRow, conflict)
 }
 
 // ListTournamentResults returns the stored tournament results of the players.
 func (store *Store) ListTournamentResults(ctx context.Context, playerIDs []int64) ([]stats.TournamentResult, error) {
-	return list(ctx, store.db.TournamentResults.Where(ant.In(&tournamentResultCols.PlayerID, playerIDs...)))
+	return list(ctx, databaseOf(store).TournamentResults.Where(ant.In(&tournamentResultCols.PlayerID, playerIDs...)))
 }
 
 // AddQuits stores the games or tournaments players left; one that is stored already stays.
@@ -72,12 +72,12 @@ func (store *Store) AddQuits(ctx context.Context, quits []stats.Quit) error {
 	f := quitCols
 	asRow := func(v *stats.Quit) *quitRow { return (*quitRow)(v) }
 	conflict := ant.OnConflict(&f.PlayerID).And(ant.F(&f.Tournament)).And(ant.F(&f.TargetID))
-	return insertOnce(ctx, &store.db.Quits, quits, asRow, conflict)
+	return insertOnce(ctx, &databaseOf(store).Quits, quits, asRow, conflict)
 }
 
 // ListQuits returns the games and tournaments the players left.
 func (store *Store) ListQuits(ctx context.Context, playerIDs []int64) ([]stats.Quit, error) {
-	return list(ctx, store.db.Quits.Where(ant.In(&quitCols.PlayerID, playerIDs...)))
+	return list(ctx, databaseOf(store).Quits.Where(ant.In(&quitCols.PlayerID, playerIDs...)))
 }
 
 func insertOnce[R, T any](ctx context.Context, table *ant.Table[R], rows []T, asRow func(*T) *R, conflict *ant.Conflict) error {

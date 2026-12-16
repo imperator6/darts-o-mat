@@ -32,7 +32,7 @@ func (store *Store) Bus() *Bus {
 // Publish sends the keys as one notification, separated by spaces. PostgreSQL delivers it
 // once the statement is done, so the change has to be stored before.
 func (b *Bus) Publish(ctx context.Context, keys ...string) error {
-	_, err := b.store.db.DB().ExecContext(ctx, "SELECT pg_notify($1, $2)", busChannel, strings.Join(keys, " "))
+	_, err := databaseOf(b.store).DB().ExecContext(ctx, "SELECT pg_notify($1, $2)", busChannel, strings.Join(keys, " "))
 	return err
 }
 

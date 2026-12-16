@@ -11,7 +11,7 @@ import (
 // AnonymizePlayer deletes a player: no name, no longer a guest of an account. Their
 // games and darts stay, see player.Player.DeletedAt.
 func (store *Store) AnonymizePlayer(ctx context.Context, id int64) error {
-	return anonymize(ctx, store.db, ant.Eq(&playerCols.ID, id))
+	return anonymize(ctx, databaseOf(store), ant.Eq(&playerCols.ID, id))
 }
 
 func anonymize(ctx context.Context, db *database, who ant.Cond) error {
@@ -29,7 +29,7 @@ func anonymize(ctx context.Context, db *database, who ant.Cond) error {
 // games. Its player and its guests are anonymized (AnonymizePlayer). Games and tournaments stay as they are. The last admin
 // can't be deleted (account.ErrLastAdmin).
 func (store *Store) DeleteAccount(ctx context.Context, a account.Account) error {
-	return store.db.Tx(ctx, func(tx *database) error {
+	return databaseOf(store).Tx(ctx, func(tx *database) error {
 		if err := keepAdmin(ctx, tx, a.ID); err != nil {
 			return err
 		}

@@ -34,6 +34,7 @@ func TestSiteStats(t *testing.T) {
 
 func testSiteStats(t *testing.T, st *Store) {
 	t.Helper()
+	db := databaseOf(st)
 	ctx := context.Background()
 	now := time.Now()
 	yesterday := now.AddDate(0, 0, -1)
@@ -48,39 +49,39 @@ func testSiteStats(t *testing.T, st *Store) {
 	anna, ben := createAccount(t, st, "anna"), createAccount(t, st, "ben")
 	createAccount(t, st, "carl") // registered now, never active
 	dora := createAccount(t, st, "dora")
-	if _, err := st.db.Accounts.
+	if _, err := db.Accounts.
 		Where(ant.Eq(&accountCols.ID, anna.ID)).
 		Update(ctx, ant.Set(&accountCols.LastSeenAt, &yesterday)); err != nil {
 		t.Fatal(err)
 	}
-	_, err := ant.Raw[any](st.db, "UPDATE accounts SET last_seen_at = ?,created_at = ? WHERE id = ?", now.AddDate(0, 0, -10), lastMonth, ben.ID).Exec(ctx)
+	_, err := ant.Raw[any](db, "UPDATE accounts SET last_seen_at = ?,created_at = ? WHERE id = ?", now.AddDate(0, 0, -10), lastMonth, ben.ID).Exec(ctx)
 	check(err)
 	if err := st.SetDisabled(ctx, dora.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	check(st.db.Players.Insert(ctx, &playerRow{Name: "guest", GuestOf: &anna.ID}))
-	check(st.db.Players.Insert(ctx, &playerRow{Name: "deleted guest", GuestOf: &anna.ID, DeletedAt: &yesterday}))
+	check(db.Players.Insert(ctx, &playerRow{Name: "guest", GuestOf: &anna.ID}))
+	check(db.Players.Insert(ctx, &playerRow{Name: "deleted guest", GuestOf: &anna.ID, DeletedAt: &yesterday}))
 	bot := player.Player{Name: "Bot", GuestOf: &anna.ID, Bot: true} // neither a guest nor its darts count
-	check(st.db.Players.Insert(ctx, (*playerRow)(&bot)))
+	check(db.Players.Insert(ctx, (*playerRow)(&bot)))
 
 	x01 := game.Settings{Mode: game.ModeX01}
-	check(st.db.Games.Insert(ctx, &gameRow{Settings: x01}))                                                 // in the lobby
-	check(st.db.Games.Insert(ctx, &gameRow{Settings: x01, StartedAt: &yesterday}))                          // running
-	check(st.db.Games.Insert(ctx, &gameRow{Settings: x01, StartedAt: &yesterday, CompletedAt: &yesterday})) // completed lately
-	check(st.db.Games.Insert(ctx, &gameRow{Settings: x01, StartedAt: &lastMonth, CompletedAt: &lastMonth}))
-	check(st.db.Games.Insert(ctx, &gameRow{Settings: game.Settings{Mode: game.ModeCricket}, StartedAt: &yesterday, CompletedAt: &yesterday}))
-	check(st.db.Games.Insert(ctx, &gameRow{Settings: x01, StartedAt: &yesterday, AbortedAt: &yesterday}))
+	check(db.Games.Insert(ctx, &gameRow{Settings: x01}))                                                 // in the lobby
+	check(db.Games.Insert(ctx, &gameRow{Settings: x01, StartedAt: &yesterday}))                          // running
+	check(db.Games.Insert(ctx, &gameRow{Settings: x01, StartedAt: &yesterday, CompletedAt: &yesterday})) // completed lately
+	check(db.Games.Insert(ctx, &gameRow{Settings: x01, StartedAt: &lastMonth, CompletedAt: &lastMonth}))
+	check(db.Games.Insert(ctx, &gameRow{Settings: game.Settings{Mode: game.ModeCricket}, StartedAt: &yesterday, CompletedAt: &yesterday}))
+	check(db.Games.Insert(ctx, &gameRow{Settings: x01, StartedAt: &yesterday, AbortedAt: &yesterday}))
 
-	check(st.db.Tournaments.Insert(ctx, &tournamentRow{Format: tournament.Knockout, Settings: x01})) // in the lobby
-	check(st.db.Tournaments.Insert(ctx, &tournamentRow{Format: tournament.Knockout, Settings: x01, StartedAt: &yesterday}))
-	check(st.db.Tournaments.Insert(ctx, &tournamentRow{Format: tournament.Knockout, Settings: x01, StartedAt: &lastMonth, CompletedAt: &yesterday}))
+	check(db.Tournaments.Insert(ctx, &tournamentRow{Format: tournament.Knockout, Settings: x01})) // in the lobby
+	check(db.Tournaments.Insert(ctx, &tournamentRow{Format: tournament.Knockout, Settings: x01, StartedAt: &yesterday}))
+	check(db.Tournaments.Insert(ctx, &tournamentRow{Format: tournament.Knockout, Settings: x01, StartedAt: &lastMonth, CompletedAt: &yesterday}))
 
 	x, y := 1.0, 2.0
-	check(st.db.Darts.Insert(ctx, &dartRow{GameID: 2, PlayerID: anna.PlayerID, Number: 20, Segment: 1, CreatedAt: yesterday}))
-	check(st.db.Darts.Insert(ctx, &dartRow{GameID: 2, PlayerID: anna.PlayerID, Number: 20, Segment: 1, X: &x, Y: &y, CreatedAt: yesterday}))
-	check(st.db.Darts.Insert(ctx, &dartRow{GameID: 2, PlayerID: anna.PlayerID, Takeout: true, CreatedAt: yesterday}))
-	check(st.db.Darts.Insert(ctx, &dartRow{GameID: 2, PlayerID: bot.ID, Number: 20, Segment: 1, X: &x, Y: &y, CreatedAt: yesterday}))
-	check(st.db.Darts.Insert(ctx, &dartRow{GameID: 4, PlayerID: anna.PlayerID, Number: 20, Segment: 1, X: &x, Y: &y, CreatedAt: lastMonth})) // a game started before
+	check(db.Darts.Insert(ctx, &dartRow{GameID: 2, PlayerID: anna.PlayerID, Number: 20, Segment: 1, CreatedAt: yesterday}))
+	check(db.Darts.Insert(ctx, &dartRow{GameID: 2, PlayerID: anna.PlayerID, Number: 20, Segment: 1, X: &x, Y: &y, CreatedAt: yesterday}))
+	check(db.Darts.Insert(ctx, &dartRow{GameID: 2, PlayerID: anna.PlayerID, Takeout: true, CreatedAt: yesterday}))
+	check(db.Darts.Insert(ctx, &dartRow{GameID: 2, PlayerID: bot.ID, Number: 20, Segment: 1, X: &x, Y: &y, CreatedAt: yesterday}))
+	check(db.Darts.Insert(ctx, &dartRow{GameID: 4, PlayerID: anna.PlayerID, Number: 20, Segment: 1, X: &x, Y: &y, CreatedAt: lastMonth})) // a game started before
 
 	boards := []board.Board{{AccountID: anna.ID, Name: "a", LastUsedAt: &yesterday}, {AccountID: anna.ID, Name: "b", LastUsedAt: &lastMonth}, {AccountID: ben.ID, Name: "c"}}
 	for i := range boards {

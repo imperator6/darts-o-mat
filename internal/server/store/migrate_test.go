@@ -30,14 +30,14 @@ func TestSQLiteMigrationsMatchModels(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	checkSchema(t, st.db, dsn)
+	checkSchema(t, databaseOf(st), dsn)
 }
 
 func TestPostgresMigrationsMatchModels(t *testing.T) {
 	t.Parallel()
 	dsn := storetest.Postgres(t, "darts_o_mat_schema")
 	st := openPostgres(t, dsn)
-	checkSchema(t, st.db, dsn)
+	checkSchema(t, databaseOf(st), dsn)
 }
 
 func checkSchema(t *testing.T, db *database, dsn string) {
@@ -182,7 +182,7 @@ func TestPostgresMigrationsConcurrently(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	checkHistory(t, openPostgres(t, dsn).db)
+	checkHistory(t, databaseOf(openPostgres(t, dsn)))
 }
 
 // An older installation already has the initial schema and a real account.
@@ -318,7 +318,7 @@ func testAntColumnTypesUpgrade(t *testing.T, d dialect.Dialect, history string) 
 	check(err)
 	defer st.Close()
 	// The production startup path must be safe to repeat and record the conversion once.
-	check(migrateSchema(ctx, st.db))
+	check(migrateSchema(ctx, databaseOf(st)))
 	for _, version := range []string{columnTypes, fillStats, fillColorsAndNumbers, segmentTraining} {
 		applied, err := ant.Raw[int](st.db, "SELECT COUNT(*) FROM ant_migrations WHERE version = ?", version).First(ctx)
 		check(err)

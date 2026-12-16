@@ -16,8 +16,15 @@ import (
 const postgresMaxConns = 25
 
 type Store struct {
-	db          *database
+	db          ant.Handle
 	postgresDSN string
+}
+
+// Keep *database out of Store's fields and method signatures, even private
+// ones. Otherwise Go instantiates Ant's generic table methods again in
+// packages that import Store. Only newStore sets db, always from a *database.
+func databaseOf(store *Store) *database {
+	return store.db.(*database)
 }
 
 type database struct {
@@ -114,7 +121,7 @@ func one[T any](row *T, err error) (T, error) {
 // Close closes the connections to the database. An in-memory SQLite database is gone
 // with its last connection.
 func (store *Store) Close() error {
-	return store.db.Close()
+	return databaseOf(store).Close()
 }
 
 // NewPostgres connects to PostgreSQL, e.g. with

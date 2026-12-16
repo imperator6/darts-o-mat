@@ -28,7 +28,7 @@ func (lastSettings) Configure(b *ant.ModelBuilder[lastSettings]) {
 // LastSettings returns the settings of the account's last new game or tournament of the
 // mode; ok is false if it created none yet.
 func (store *Store) LastSettings(ctx context.Context, accountID int64, mode game.Mode) (s game.Settings, ok bool, err error) {
-	row, err := store.db.LastSettings.FindKey(ctx, accountID, mode)
+	row, err := databaseOf(store).LastSettings.FindKey(ctx, accountID, mode)
 	if errors.Is(err, ant.ErrNotFound) {
 		return game.Settings{}, false, nil
 	}
@@ -51,6 +51,6 @@ func (store *Store) SetLastSettings(ctx context.Context, accountID int64, s game
 	}
 	row := lastSettings{AccountID: accountID, Mode: s.Mode, Settings: string(data)}
 	f := lastSettingsCols
-	_, err = store.db.LastSettings.Upsert(ctx, &row, ant.OnConflict(&f.AccountID).And(ant.F(&f.Mode)).DoUpdate(ant.F(&f.Settings)))
+	_, err = databaseOf(store).LastSettings.Upsert(ctx, &row, ant.OnConflict(&f.AccountID).And(ant.F(&f.Mode)).DoUpdate(ant.F(&f.Settings)))
 	return err
 }

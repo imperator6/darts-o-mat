@@ -25,7 +25,7 @@ func TestEmailIndex(t *testing.T) {
 	t.Cleanup(func() { st.Close() }) // the in-memory database is gone with it, also for -count
 	insert := func(username, email string) error {
 		a := account.Account{Username: username, Email: email, PasswordHash: "x", PlayerID: int64(len(username))}
-		return st.db.Accounts.Insert(ctx, (*accountRow)(&a))
+		return databaseOf(st).Accounts.Insert(ctx, (*accountRow)(&a))
 	}
 	if err := insert("aaa", ""); err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestKeepLastAdminPostgres(t *testing.T) {
 	}
 
 	// The first transaction takes the role from anna and holds on.
-	tx, err := ant.Begin(ctx, st.db)
+	tx, err := ant.Begin(ctx, databaseOf(st))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestCreateSessionDeletesExpired(t *testing.T) {
 		{TokenHash: "expired", AccountID: ben.ID, ExpiresAt: now.Add(-time.Hour)},
 		{TokenHash: "valid", AccountID: ben.ID, ExpiresAt: now.Add(time.Hour)},
 	}
-	if err := st.db.Sessions.Insert(ctx, (*sessionRow)(&sessions[0]), (*sessionRow)(&sessions[1])); err != nil {
+	if err := databaseOf(st).Sessions.Insert(ctx, (*sessionRow)(&sessions[0]), (*sessionRow)(&sessions[1])); err != nil {
 		t.Fatal(err)
 	}
 
@@ -141,7 +141,7 @@ func TestCreateSessionDeletesExpired(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	left, err := ant.Pluck(ctx, st.db.Sessions.Query().OrderBy(&sessionCols.TokenHash), &sessionCols.TokenHash)
+	left, err := ant.Pluck(ctx, databaseOf(st).Sessions.Query().OrderBy(&sessionCols.TokenHash), &sessionCols.TokenHash)
 	if err != nil {
 		t.Fatal(err)
 	}
