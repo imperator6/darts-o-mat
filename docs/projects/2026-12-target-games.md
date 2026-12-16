@@ -27,3 +27,5 @@ The [server rules](../../internal/server/AGENTS.md#game-state) describe the curr
 - [ ] Keep a change only if the measurements show a worthwhile gain and the code stays easy to follow. Preserve the JSON fields, deterministic draws, undo, bull-off and leg resets.
 
 **Done when** the measurements and decision are recorded here. Keep X01 bust rules and Cricket's opponent-dependent scoring in their own packages.
+
+The follow-up project covers [visit handling across modes and target statistics](2026-12-game-replay.md).

@@ -8,6 +8,8 @@ Open tasks of the [server](../../cmd/darts-o-mat/README.md). Tasks of the whole 
 
 ## Game modes
 
+- [Game replay and target statistics](../../docs/projects/2026-12-game-replay.md) (2026-12-16): review repeated visit creation, player record assignments and conversion of target hits into game results across modes.
+
 - [Target games](../../docs/projects/2026-12-target-games.md) (2026-12-16): clarify when multiplier skips apply and align the start form, lobby filters and keypad. Measure replay costs before changing how visits are stored.
 
 - Free throw: a choice between the heatmap and dots (each dart as a small dot) on the board, to see exactly where darts went (noted 2026-12-07; left for a PR of its own to keep the mode's PR small).
