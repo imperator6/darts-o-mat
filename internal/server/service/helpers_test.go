@@ -2,13 +2,77 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 
+	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/server/domain/account"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
+	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
 	"github.com/sj14/darts-o-mat/internal/server/domain/tournament"
+	"github.com/sj14/darts-o-mat/internal/server/store"
+	"golang.org/x/crypto/bcrypt"
 )
+
+func newService(t *testing.T) *Service {
+	t.Helper()
+	st, err := store.NewSQLite(context.Background(), "file:"+t.Name()+"?mode=memory&cache=shared")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })                    // the in-memory database is gone with it, also for -count
+	s := New(st, Options{PasswordCost: bcrypt.MinCost}) // fast hashes
+	s.shuffle = func(int, func(i, j int)) {}            // the order the players took their seats
+	return s
+}
+
+func register(t *testing.T, s *Service, username string) account.Account {
+	t.Helper()
+	a, err := s.Register(context.Background(), username, "", "", "password")
+	if err != nil {
+		t.Fatalf("register %s: %v", username, err)
+	}
+	s.seen(context.Background(), a) // online, as after the request that registered
+	return a
+}
+
+// befriend makes a and b friends.
+func befriend(t *testing.T, s *Service, a, b account.Account) {
+	t.Helper()
+	ctx := context.Background()
+	if err := s.RequestFriend(ctx, a, b.Username); err != nil {
+		t.Fatalf("%s requests %s: %v", a.Username, b.Username, err)
+	}
+	if err := s.AcceptFriend(ctx, b, a.ID); err != nil {
+		t.Fatalf("%s accepts %s: %v", b.Username, a.Username, err)
+	}
+}
+
+func x01Game(playerIDs ...int64) game.Game {
+	g := game.Game{Settings: game.Settings{Mode: game.ModeX01, Rules: &x01.Settings{StartScore: 501, OutMode: x01.OutModeDouble}}}
+	for _, id := range playerIDs {
+		g.Participants = append(g.Participants, game.Participant{PlayerID: id})
+	}
+	return g
+}
+
+// withBoard puts all players of the game on the board.
+func withBoard(g game.Game, boardID int64) game.Game {
+	for i := range g.Participants {
+		g.Participants[i].BoardID = &boardID
+	}
+	return g
+}
+
+var t20 = throw.Dart{Number: 20, Segment: dartboard.Triple}
+
+// isError reports whether err wraps an error of type E.
+func isError[E error](err error) bool {
+	_, ok := errors.AsType[E](err)
+	return ok
+}
 
 // The helpers below make a game or tournament the way most tests need it, through the
 // lobby: begin with the first of its players (the account's own or a guest), add the

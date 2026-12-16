@@ -5,8 +5,12 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/server/domain/account"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/stats"
+	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
 	"github.com/sj14/darts-o-mat/internal/server/domain/tournament"
 )
 
@@ -332,5 +336,103 @@ func TestLeaveTournamentNobodyCanWin(t *testing.T) {
 	// Anna leaves with both finalists: ben and carla are still in, but out of the bracket.
 	if v, err = s.LeaveTournament(ctx, anna, id); err != nil || !v.Tournament.Aborted() {
 		t.Errorf("anna leaving the final of her players: aborted %v, %v; want it aborted", v.Tournament.Aborted(), err)
+	}
+}
+
+func TestGameWithoutPlayersLeftIsDeleted(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := newService(t)
+	anna, ben := register(t, s, "anna"), register(t, s, "ben")
+	befriend(t, s, anna, ben)
+
+	// Everybody who creates a game takes part in it.
+	if _, err := createGame(ctx, s, anna, x01Game(), []string{"ben"}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("a game without a player of the creator: got %v, want ErrInvalid", err)
+	}
+
+	// A game that nobody accepted is gone when the last player leaves it.
+	v, err := createGame(ctx, s, anna, x01Game(anna.PlayerID), []string{"ben"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.LeaveGame(ctx, anna, v.Game.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Decline(ctx, ben, GameLobby(v.Game.ID)); !errors.Is(err, ErrNotFound) {
+		t.Errorf("declining a game that is gone: got %v, want ErrNotFound", err)
+	}
+}
+
+// There is no "abort": leaving a game with all your players ends it if fewer than two are
+// left, which is all there is to aborting a game of one account.
+func TestLeavingEndsAGameOfOneAccount(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := newService(t)
+	anna, ben := register(t, s, "anna"), register(t, s, "ben")
+	befriend(t, s, anna, ben)
+	keller, _ := s.CreateBoard(ctx, anna, "Keller")
+	guest, _ := s.CreateGuest(ctx, anna, "Gast")
+
+	older, err := createGame(ctx, s, anna, withBoard(x01Game(guest.ID), keller.ID), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := createGame(ctx, s, anna, withBoard(x01Game(anna.PlayerID), keller.ID), []string{"ben"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := acceptGame(ctx, s, ben, v.Game.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddDart(ctx, anna, v.Game.ID, t20); err != nil {
+		t.Fatal(err)
+	}
+
+	// Ben alone with anna: either leaving ends the game.
+	v, err = s.LeaveGame(ctx, ben, v.Game.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !v.Game.Aborted() || v.CanThrow || len(v.Darts) != 1 {
+		t.Errorf("aborted game: aborted=%v can_throw=%v darts=%d, want aborted, no throwing, dart kept", v.Game.Aborted(), v.CanThrow, len(v.Darts))
+	}
+	if _, err := s.LeaveGame(ctx, anna, v.Game.ID); !errors.Is(err, ErrAborted) {
+		t.Errorf("leave twice: got %v, want ErrAborted", err)
+	}
+	if _, err := s.AddDart(ctx, anna, v.Game.ID, t20); !errors.Is(err, ErrAborted) {
+		t.Errorf("dart after abort: got %v, want ErrAborted", err)
+	}
+	if _, err := s.UndoDart(ctx, anna, v.Game.ID); !errors.Is(err, ErrAborted) {
+		t.Errorf("undo after abort: got %v, want ErrAborted", err)
+	}
+
+	// The camera ignores the aborted game; the older one lost the board to it.
+	if _, err := s.AddBoardDart(ctx, keller, t20); !errors.Is(err, ErrNoActiveGame) {
+		t.Errorf("board dart after the abort: got %v, want ErrNoActiveGame", err)
+	}
+	if o, _ := s.Game(ctx, anna, older.Game.ID); o.HasBoard() {
+		t.Error("the older game still has the board")
+	}
+
+	// A finished game can't be left.
+	short := x01Game(anna.PlayerID)
+	short.Rules.(*x01.Settings).StartScore = 40
+	sv, _ := createGame(ctx, s, anna, short, nil)
+	if _, err := s.AddDart(ctx, anna, sv.Game.ID, throw.Dart{Number: 20, Segment: dartboard.Double}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.LeaveGame(ctx, anna, sv.Game.ID); !errors.Is(err, turn.ErrGameOver) {
+		t.Errorf("leave a finished game: got %v, want turn.ErrGameOver", err)
+	}
+
+	// Leaving the lobby removes the game, and the invitation to it with it.
+	lobby, _ := createGame(ctx, s, anna, x01Game(anna.PlayerID), []string{"ben"})
+	if gv, err := s.LeaveGame(ctx, anna, lobby.Game.ID); err != nil || gv.Game.ID != 0 {
+		t.Fatalf("leave the lobby: %v, %v", gv.Game.ID, err)
+	}
+	if invs, err := s.Invitations(ctx, ben); err != nil || len(invs) != 0 {
+		t.Errorf("invitations after the creator left: got %d, %v, want none", len(invs), err)
 	}
 }

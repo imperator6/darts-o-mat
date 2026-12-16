@@ -213,84 +213,19 @@ func (s *Service) takeSeats(ctx context.Context, acc account.Account, st seat, s
 	return write()
 }
 
-// CreateGame creates a game in its lobby, with the settings of g (and its Lobby: seats for
-// strangers, only with boards), and a player of the account in it (0: its own player; a
-// guest, e.g. while the account's own player plays on another board), on the board if one
-// is given. Its other players are added and friends invited in the lobby (AddPlayer,
-// Invite), then a player starts it (Start). Nobody owns the game: the account has no more
-// rights in it than the others. The settings become the account's last of the mode, which
-// the start form shows again (NewSettings).
-func (s *Service) CreateGame(ctx context.Context, acc account.Account, g game.Game, playerID int64, boardID *int64) (GameView, error) {
-	v, err := s.createGame(ctx, acc, g, playerID, boardID)
+// checkOwnPlayers checks that the players are the account's own player or its guests (its
+// bots too; where a bot may sit is checkBotSeats').
+func (s *Service) checkOwnPlayers(ctx context.Context, acc account.Account, playerIDs []int64) error {
+	players, err := s.store.GetPlayers(ctx, playerIDs)
 	if err != nil {
-		return v, err
+		return err
 	}
-	return v, s.store.SetLastSettings(ctx, acc.ID, v.Game.Settings)
-}
-
-// createGame is CreateGame without remembering the settings: a quick match has its own.
-func (s *Service) createGame(ctx context.Context, acc account.Account, g game.Game, playerID int64, boardID *int64) (GameView, error) {
-	g.ID, g.StartedAt, g.CompletedAt, g.AbortedAt, g.TournamentID, g.RematchOf = 0, nil, nil, nil, nil, nil
-	g.Settings = g.Settings.WithDefaults()
-	g.Participants = []game.Participant{{PlayerID: firstPlayer(acc, playerID), Status: game.InvitationAccepted, BoardID: boardID}}
-	if err := g.Validate(); err != nil {
-		return GameView{}, fmt.Errorf("%w: %w", ErrInvalid, err)
-	}
-	unlock, err := s.lock(ctx, "createGame")
-	if err != nil {
-		return GameView{}, err
-	}
-	defer unlock()
-	if err := s.checkOwnPlayers(ctx, acc, g.PlayerIDs()); err != nil {
-		return GameView{}, err
-	}
-	err = s.takeSeats(ctx, acc, seat{lobby: g.Lobby, holdsBoards: true, noWinner: g.Mode.NoWinner()}, g.Participants, 0, func() error {
-		if err := s.store.CreateGame(ctx, &g); err != nil {
-			return err
+	for _, id := range playerIDs {
+		if !slices.ContainsFunc(players, func(p player.Player) bool { return p.ID == id && acc.Controls(p) }) {
+			return fmt.Errorf("%w: player %d is neither you nor one of your guests", ErrInvalid, id)
 		}
-		return s.takeBoard(ctx, boardID, g.ID)
-	})
-	if err != nil {
-		return GameView{}, err
 	}
-	return s.Game(ctx, acc, g.ID)
-}
-
-// CreateTournament creates a tournament in its lobby, like CreateGame, and remembers its
-// settings as well.
-func (s *Service) CreateTournament(ctx context.Context, acc account.Account, t tournament.Tournament, playerID int64, boardID *int64) (TournamentView, error) {
-	t.ID, t.StartedAt, t.CompletedAt, t.AbortedAt = 0, nil, nil, nil
-	t.Settings = t.Settings.WithDefaults()
-	playerID = firstPlayer(acc, playerID)
-	t.Participants = []tournament.Participant{{PlayerID: playerID, Status: game.InvitationAccepted, BoardID: boardID}}
-	if err := t.Validate(); err != nil {
-		return TournamentView{}, fmt.Errorf("%w: %w", ErrInvalid, err)
-	}
-	unlock, err := s.lock(ctx, "CreateTournament")
-	if err != nil {
-		return TournamentView{}, err
-	}
-	defer unlock()
-	if err := s.checkOwnPlayers(ctx, acc, []int64{playerID}); err != nil {
-		return TournamentView{}, err
-	}
-	seats := []game.Participant{{PlayerID: playerID, BoardID: boardID}}
-	if err := s.takeSeats(ctx, acc, seat{lobby: t.Lobby, tournament: true}, seats, 0, func() error { return s.store.CreateTournament(ctx, &t) }); err != nil {
-		return TournamentView{}, err
-	}
-	if err := s.store.SetLastSettings(ctx, acc.ID, t.Settings); err != nil {
-		return TournamentView{}, err
-	}
-	return s.tournamentView(ctx, acc, t)
-}
-
-// firstPlayer is the player a new game or tournament begins with: the one chosen, else the
-// account's own.
-func firstPlayer(acc account.Account, playerID int64) int64 {
-	if playerID == 0 {
-		return acc.PlayerID
-	}
-	return playerID
+	return nil
 }
 
 // AddPlayer seats a player of the account (its own or a guest) in a lobby it takes part
@@ -355,101 +290,6 @@ func (s *Service) RemovePlayer(ctx context.Context, acc account.Account, ref Lob
 			}
 		}
 		return nil
-	}
-	return s.removeSeat(ctx, l, playerID)
-}
-
-// Invite invites a friend of the account to a lobby it plays in; the friend's player
-// takes the seat once they accept (Accept).
-func (s *Service) Invite(ctx context.Context, acc account.Account, ref LobbyRef, username string) error {
-	unlock, err := s.lock(ctx, "Invite")
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	l, pt, err := s.lobbyFor(ctx, acc, ref)
-	if err != nil {
-		return err
-	}
-	if !pt.canPlay {
-		return ErrForbidden
-	}
-	invited, err := s.invitedPlayers(ctx, acc, []string{username})
-	switch {
-	case err != nil:
-		return err
-	case len(invited) == 0:
-		return fmt.Errorf("%w: no username", ErrInvalid)
-	case slices.Contains(playerIDs(l.seats), invited[0]):
-		return fmt.Errorf("%w: the player is in already", ErrInvalid)
-	case l.Open() && l.Full(len(l.seats)):
-		return ErrNoSeat
-	}
-	return s.addSeat(ctx, l, game.Participant{PlayerID: invited[0], Status: game.InvitationPending})
-}
-
-// Accept accepts the invitation of the account's own player to a lobby, on the board if
-// one is given (one of the account's, or one other players throw on).
-func (s *Service) Accept(ctx context.Context, acc account.Account, ref LobbyRef, boardID *int64) error {
-	unlock, err := s.lock(ctx, "Accept")
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	l, pt, err := s.lobbyFor(ctx, acc, ref)
-	if err != nil {
-		return err
-	}
-	if !pt.invited {
-		return ErrNotFound
-	}
-	seat := game.Participant{PlayerID: acc.PlayerID, BoardID: boardID}
-	return s.takeSeats(ctx, acc, l.seat(), []game.Participant{seat}, 0, func() error {
-		if ref.Tournament {
-			err = s.store.AcceptTournamentInvitation(ctx, ref.ID, acc.PlayerID, boardID)
-		} else if err = s.store.AcceptInvitation(ctx, ref.ID, acc.PlayerID, boardID); err == nil {
-			err = s.takeBoard(ctx, boardID, ref.ID)
-		}
-		if err != nil {
-			return err
-		}
-		return s.seatsChanged(ctx, ref)
-	})
-}
-
-// Decline declines the invitation of the account's own player to a lobby.
-func (s *Service) Decline(ctx context.Context, acc account.Account, ref LobbyRef) error {
-	unlock, err := s.lock(ctx, "Decline")
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	l, pt, err := s.lobbyFor(ctx, acc, ref)
-	if err != nil {
-		return err
-	}
-	if !pt.invited {
-		return ErrNotFound
-	}
-	return s.removeSeat(ctx, l, acc.PlayerID)
-}
-
-// Withdraw lets a player of a lobby take back an invitation nobody answered yet.
-func (s *Service) Withdraw(ctx context.Context, acc account.Account, ref LobbyRef, playerID int64) error {
-	unlock, err := s.lock(ctx, "Withdraw")
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	l, pt, err := s.lobbyFor(ctx, acc, ref)
-	if err != nil {
-		return err
-	}
-	if !pt.canPlay {
-		return ErrForbidden
-	}
-	if !l.pending(playerID) {
-		return fmt.Errorf("%w: player %d has no pending invitation", ErrInvalid, playerID)
 	}
 	return s.removeSeat(ctx, l, playerID)
 }
