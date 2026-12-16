@@ -31,6 +31,7 @@ func TestDartFromForm(t *testing.T) {
 		{"keypad double bull", url.Values{"number": {"25"}, "segment": {"double"}}, throw.Dart{Number: 25, Segment: dartboard.Bullseye}, true},
 		{"miss", url.Values{"miss": {"true"}}, throw.Dart{Segment: dartboard.Miss}, true},
 		{"miss beside a number (board)", url.Values{"number": {"7"}, "segment": {"miss"}}, throw.Dart{Number: 7, Segment: dartboard.Miss}, true},
+		{"wrong case", url.Values{"number": {"20"}, "segment": {"Inner"}}, throw.Dart{}, false},
 		{"unknown segment", url.Values{"number": {"20"}, "segment": {"middle"}}, throw.Dart{}, false},
 		{"no segment is left to validation", url.Values{"number": {"20"}}, throw.Dart{Number: 20, Segment: dartboard.NoSegment}, true},
 		{"no number", url.Values{"segment": {"inner"}}, throw.Dart{}, false},

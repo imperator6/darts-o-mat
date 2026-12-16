@@ -7,6 +7,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
@@ -81,6 +82,15 @@ var modes = map[Mode]mode{
 			return freethrow.PlayLog(*r.(*freethrow.Settings), playerIDs, log)
 		},
 		noWinner: true,
+	},
+	ModeSegmentTraining: {
+		rules: func() Rules { return &segmenttraining.Settings{} },
+		play: func(r Rules, playerIDs []int64, log turn.Log) (State, error) {
+			return segmenttraining.PlayLog(*r.(*segmenttraining.Settings), playerIDs, log)
+		},
+		aim: func(r Rules, st State, playerID int64) throw.Dart {
+			return segmenttraining.Aim(*r.(*segmenttraining.Settings), st.(segmenttraining.State), playerID)
+		},
 	},
 }
 

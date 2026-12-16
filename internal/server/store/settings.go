@@ -8,6 +8,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/skudra-go/ant"
 )
@@ -114,6 +115,27 @@ var modeTables = map[game.Mode]modeTable{
 			return nil
 		},
 	},
+	game.ModeSegmentTraining: {
+		table: "game_settings_segment_training",
+		save: func(ctx context.Context, db *database, s *game.Settings) (int64, error) {
+			row := segmentTrainingRow{Settings: *s.Rules.(*segmenttraining.Settings)}
+			err := db.SegmentTraining.Insert(ctx, &row)
+			return row.ID, err
+		},
+		load: func(ctx context.Context, db *database, by map[int64][]*game.Settings) error {
+			rows, err := listRows(ctx, db.SegmentTraining.Where(ant.In(&segmentTrainingCols.ID, settingsIDs(by)...)))
+			if err != nil {
+				return err
+			}
+			for _, r := range rows {
+				for _, s := range by[r.ID] {
+					settings := r.Settings
+					s.Rules = &settings
+				}
+			}
+			return nil
+		},
+	},
 }
 
 // The rows: the mode's own settings with an id.
@@ -151,6 +173,15 @@ type freeThrowRow struct {
 
 func (freeThrowRow) Configure(b *ant.ModelBuilder[freeThrowRow]) {
 	b.Table("game_settings_free_throw")
+}
+
+type segmentTrainingRow struct {
+	ID int64
+	segmenttraining.Settings
+}
+
+func (segmentTrainingRow) Configure(b *ant.ModelBuilder[segmentTrainingRow]) {
+	b.Table("game_settings_segment_training")
 }
 
 func settingsIDs(by map[int64][]*game.Settings) []int64 {

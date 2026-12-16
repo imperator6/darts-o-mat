@@ -10,6 +10,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
 )
@@ -46,7 +47,8 @@ type X01 struct {
 	HighestCheckout uint64    `json:"highest_checkout"`
 }
 
-type AroundTheClock struct {
+// TargetStats counts exact hits in segment training and numbers hit in around the clock.
+type TargetStats struct {
 	Record
 	Darts   int     `json:"darts"`
 	Hits    int     `json:"hits"`
@@ -60,12 +62,16 @@ type Cricket struct {
 	MPR   float64 `json:"mpr"`   // marks per round of three darts
 }
 
+type AroundTheClock = TargetStats
+type SegmentTraining = TargetStats
+
 // Summary of a player over all finished games.
 type Summary struct {
-	Player         player.Player  `json:"player"`
-	X01            X01            `json:"x01"`
-	AroundTheClock AroundTheClock `json:"around_the_clock"`
-	Cricket        Cricket        `json:"cricket"`
+	Player          player.Player   `json:"player"`
+	X01             X01             `json:"x01"`
+	AroundTheClock  AroundTheClock  `json:"around_the_clock"`
+	Cricket         Cricket         `json:"cricket"`
+	SegmentTraining SegmentTraining `json:"segment_training"`
 	// Heat is where the player's darts hit the board; empty without camera darts.
 	Heat Heat `json:"heat"`
 	// Reputation is the thumbs the player got from others after games.
@@ -220,6 +226,10 @@ func resultOf(state game.State, playerID int64) (Result, bool) {
 		p, _ := st.Player(playerID)
 		r.Mode = game.ModeCricket
 		r.Darts, r.Marks = p.Stats.Darts, p.Stats.Marks
+	case segmenttraining.State:
+		p, _ := st.Player(playerID)
+		r.Mode = game.ModeSegmentTraining
+		r.Darts, r.Hits = p.Stats.Darts, p.Stats.Hits
 	default:
 		return Result{}, false
 	}
@@ -246,6 +256,9 @@ func (s *Summary) AddResult(r Result) {
 	case game.ModeCricket:
 		s.Cricket.Record.add(r)
 		s.Cricket.add(r)
+	case game.ModeSegmentTraining:
+		s.SegmentTraining.Record.add(r)
+		s.SegmentTraining.add(r)
 	}
 }
 
@@ -280,7 +293,7 @@ func (s *X01) add(p Result) {
 	s.HighestCheckout = max(s.HighestCheckout, p.Checkout)
 }
 
-func (s *AroundTheClock) add(p Result) {
+func (s *TargetStats) add(p Result) {
 	s.Darts += p.Darts
 	s.Hits += p.Hits
 	if s.Darts > 0 {
@@ -302,7 +315,7 @@ const (
 )
 
 // Form is how well a player plays a mode lately, to find opponents of about the same
-// strength: the three-dart average in X01, the share of hits in around the clock, the
+// strength: the three-dart average in X01, the share of hits in around the clock and segment training, the
 // marks per round in cricket. All hardly depend on the game's settings (start score,
 // check-out, bull, multiplier skips, variant), unlike e.g. the darts to finish. results
 // are the player's of the mode, the most recent FormGames of them; ok is false with fewer
@@ -322,6 +335,8 @@ func Form(mode game.Mode, results []Result) (form float64, ok bool) {
 		return s.AroundTheClock.HitRate, true
 	case game.ModeCricket:
 		return s.Cricket.MPR, true
+	case game.ModeSegmentTraining:
+		return s.SegmentTraining.HitRate, true
 	}
 	return 0, false
 }
@@ -335,10 +350,10 @@ const (
 
 // FormStep is how much two forms of the mode may differ at first, and how much more with
 // every FormWiden of waiting: 5 points of the X01 average, 5 percentage points of the
-// around the clock hit rate, 0.3 marks per round in cricket.
+// hit rate in around the clock and segment training, 0.3 marks per round in cricket.
 func FormStep(mode game.Mode) float64 {
 	switch mode {
-	case game.ModeAroundTheClock:
+	case game.ModeAroundTheClock, game.ModeSegmentTraining:
 		return 0.05
 	case game.ModeCricket:
 		return 0.3
@@ -376,6 +391,8 @@ func (s *Summary) record(mode game.Mode) *Record {
 		return &s.AroundTheClock.Record
 	case game.ModeCricket:
 		return &s.Cricket.Record
+	case game.ModeSegmentTraining:
+		return &s.SegmentTraining.Record
 	}
 	return &s.X01.Record
 }

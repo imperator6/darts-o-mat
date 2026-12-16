@@ -50,6 +50,12 @@ func TestNewGamePreselectsTheSettings(t *testing.T) {
 		t.Errorf("around the clock: checked %v, want %v", got, want)
 	}
 
+	training := service.DefaultSettings(game.ModeSegmentTraining)
+	want = map[string]string{"inner": "on", "outer": "on", "double": "on", "triple": "on", "hits": "20", "legs": "1", "sets": "1", "turn_seconds": "0", "round_limit": "100", "format": ""}
+	if got := render(training); !maps.Equal(got, want) {
+		t.Errorf("segment training: checked %v, want %v", got, want)
+	}
+
 	cut := game.Settings{Mode: game.ModeCricket, Legs: 1, Sets: 1, RoundLimit: game.MaxRoundLimit,
 		Rules: &cricket.Settings{Variant: cricket.VariantCutThroat}}
 	want = map[string]string{"variant": "cut-throat", "from_ten": "", "legs": "1", "sets": "1", "turn_seconds": "0", "round_limit": "100", "format": ""}

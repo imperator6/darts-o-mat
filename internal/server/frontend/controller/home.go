@@ -11,6 +11,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/tournament"
@@ -257,6 +258,18 @@ func gameFromForm(r *http.Request) (game.Game, error) {
 		g.Rules = &cricket.Settings{Variant: variant, FromTen: r.FormValue("from_ten") != ""}
 	case game.ModeFreeThrow:
 		g.Rules = &freethrow.Settings{}
+	case game.ModeSegmentTraining:
+		hits, err := strconv.Atoi(r.FormValue("hits"))
+		if err != nil {
+			return g, fmt.Errorf("%w: invalid hits", service.ErrInvalid)
+		}
+		g.Rules = &segmenttraining.Settings{
+			Inner:  r.FormValue("inner") != "",
+			Outer:  r.FormValue("outer") != "",
+			Double: r.FormValue("double") != "",
+			Triple: r.FormValue("triple") != "",
+			Hits:   hits,
+		}
 	}
 	return g, nil
 }

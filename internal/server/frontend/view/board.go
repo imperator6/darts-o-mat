@@ -114,9 +114,17 @@ func drawBoard() ([]boardField, []boardField, []boardNumber) {
 	return fields, misses, numbers
 }
 
-// targetPath outlines the field to hit next in around the clock: the whole segment of
-// the number, since single, double and triple all count, or the bull.
-func targetPath(target uint8) string {
+// targetPath outlines either one exact field, a whole number or the bull.
+func targetPath(goal boardGoal) string {
+	if goal.Segment != dartboard.NoSegment {
+		for _, field := range boardFields {
+			if field.Number == goal.Number && field.Segment == goal.Segment {
+				return field.Path
+			}
+		}
+		return ""
+	}
+	target := goal.Number
 	if target == dartboard.BullNumber {
 		return circlePath(dartboard.BullRadius)
 	}
@@ -125,7 +133,7 @@ func targetPath(target uint8) string {
 }
 
 // dimPath covers the playing area except the target fields (with fill-rule evenodd).
-func dimPath(targets []uint8) string {
+func dimPath(targets []boardGoal) string {
 	path := circlePath(dartboard.DoubleOuterRadius)
 	for _, target := range targets {
 		path += targetPath(target)
@@ -134,31 +142,31 @@ func dimPath(targets []uint8) string {
 }
 
 // boardTargetsOf returns the fields to highlight on the board, none while bulling off or
-// after the game: the current player's target in around the clock, the numbers that
+// after the game: the current player's target in around the clock or segment training, the numbers that
 // aren't dead yet in cricket (the same for every player).
-func boardTargetsOf(v service.GameView, p progress) []uint8 {
+func boardTargetsOf(v service.GameView, p progress) []boardGoal {
 	if !p.running() || p.BullingOff {
 		return nil
 	}
 	if st, ok := v.State.(cricket.State); ok {
-		var open []uint8
+		var open []boardGoal
 		for k, target := range st.Targets {
 			if !st.Dead(k) {
-				open = append(open, target)
+				open = append(open, boardGoal{Number: target})
 			}
 		}
 		return open
 	}
-	if target := currentTarget(v); target != 0 {
-		return []uint8{target}
+	if target := currentTarget(v); target.Number != 0 {
+		return []boardGoal{target}
 	}
 	return nil
 }
 
 // isBoardTarget reports whether the number printed around the board is one of the targets.
-func isBoardTarget(targets []uint8, number string) bool {
-	return slices.ContainsFunc(targets, func(target uint8) bool {
-		return strconv.Itoa(int(target)) == number
+func isBoardTarget(targets []boardGoal, number string) bool {
+	return slices.ContainsFunc(targets, func(target boardGoal) bool {
+		return strconv.Itoa(int(target.Number)) == number
 	})
 }
 

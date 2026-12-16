@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/service"
 )
 
@@ -36,5 +38,22 @@ func TestCreateGameLeavesFirst(t *testing.T) {
 	games, err := s.svc.ListGames(context.Background(), s.acc, 1)
 	if err != nil || len(games) != 1 || games[0].Game.Legs != 2 {
 		t.Errorf("the new game: %+v, %v; want it with the form's settings", games, err)
+	}
+}
+
+func TestSegmentTrainingFromForm(t *testing.T) {
+	t.Parallel()
+	r := httptest.NewRequest(http.MethodPost, "/games?mode=segment_training&inner=on&double=on&hits=15", nil)
+	g, err := gameFromForm(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := segmenttraining.Settings{Inner: true, Double: true, Hits: 15}
+	if got, ok := g.Rules.(*segmenttraining.Settings); !ok || *got != want {
+		t.Errorf("rules = %+v, want %+v", g.Rules, want)
+	}
+	r = httptest.NewRequest(http.MethodPost, "/games?mode=segment_training&outer=on&hits=abc", nil)
+	if _, err := gameFromForm(r); !errors.Is(err, service.ErrInvalid) {
+		t.Errorf("invalid hits: %v", err)
 	}
 }

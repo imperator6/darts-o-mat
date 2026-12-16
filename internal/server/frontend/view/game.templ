@@ -1,18 +1,21 @@
 package view
 
 import (
+	"cmp"
 	"strconv"
 	"time"
 
+	"github.com/sj14/darts-o-mat/internal/common/dartboard"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
 	"github.com/sj14/darts-o-mat/internal/server/service"
-	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 )
 
 templ Game(user string, v service.GameView, errMsg string) {
@@ -55,6 +58,9 @@ templ gameTitle(v service.GameView, p *progress, chooseInput, keypad bool) {
 	<div class="mb-3 flex flex-col gap-3">
 		<div>
 			<h1 class="font-display text-4xl font-extrabold uppercase tracking-wide text-board-cream sm:text-5xl lg:text-4xl xl:text-5xl">{ modeName(T(ctx), v.Game.Settings) }</h1>
+			if rules, ok := v.Game.Rules.(*segmenttraining.Settings); ok && p == nil {
+				<p class="mt-1 text-sm text-white/60">{ trainingDetails(T(ctx), rules) }</p>
+			}
 			if goal := modeGoal(T(ctx), v.Game.Settings); goal != "" {
 				<p class="font-display text-xl font-semibold uppercase tracking-wider text-white/50 sm:text-2xl lg:text-xl">{ goal }</p>
 			}
@@ -286,6 +292,10 @@ templ scores(v service.GameView, errMsg string, editing *throw.Dart, adding bool
 				if len(st.Turns) > 0 {
 					@aroundTheClockHistory(v, st)
 				}
+			case segmenttraining.State:
+				if len(st.Turns) > 0 {
+					@segmentTrainingHistory(v, st)
+				}
 			case cricket.State:
 				if len(st.Turns) > 0 {
 					@cricketHistory(v, st)
@@ -449,18 +459,18 @@ templ celebration(v service.GameView, p progress) {
 	}
 }
 
-// targetMarks highlights the fields to hit: the next one in around the clock, the open
+// targetMarks highlights the fields to hit: the next one in around the clock or segment training, the open
 // numbers in cricket. A colored layer on a field hardly showed on the cream fields
 // (user, 2026-10-13), so the rest of the board is dimmed instead: the fields keep their
 // own colors, with a bright outline. A single target's outline pulses; several pulsing
 // at once would make the board restless.
-templ targetMarks(targets []uint8) {
+templ targetMarks(targets []boardGoal) {
 	<path d={ dimPath(targets) } fill="#000" fill-opacity="0.6" fill-rule="evenodd" pointer-events="none"></path>
 	for _, target := range targets {
 		<path d={ targetPath(target) } fill="none" stroke={ boardTarget } stroke-width="4" stroke-linejoin="round" pointer-events="none"></path>
 	}
 	if len(targets) == 1 {
-		if targets[0] == dartboard.BullNumber {
+		if targets[0].Number == dartboard.BullNumber {
 			// The bull is small on the board: a ring around it makes it easy to spot. Only
 			// as the single target: beside others (cricket) the ring would cut through the
 			// inner singles of every number.
@@ -469,7 +479,7 @@ templ targetMarks(targets []uint8) {
 		// A wide soft edge that lights up and fades.
 		<g class="animate-target" pointer-events="none">
 			<path d={ targetPath(targets[0]) } fill="none" stroke={ boardTarget } stroke-width="12" stroke-opacity="0.5" stroke-linejoin="round"></path>
-			if targets[0] == dartboard.BullNumber {
+			if targets[0].Number == dartboard.BullNumber {
 				<circle cx="228" cy="228" r="26" fill="none" stroke={ boardTarget } stroke-width="12" stroke-opacity="0.5"></circle>
 			}
 		</g>
@@ -492,7 +502,7 @@ templ visitScoreView(v service.GameView, p progress) {
 }
 
 // dartboardView draws the board with the darts of the current turn and the fields to
-// hit (around the clock, cricket), or in a game without a winner with the heatmap of the
+// hit (around the clock, segment training, cricket), or in a game without a winner with the heatmap of the
 // player who is up (boardHeat). With an action (boardAction) a click on a field posts
 // the dart there like the keypad does, a click on the black ring around them a miss
 // beside the number; the layers above the fields don't take clicks. The board is for
@@ -587,22 +597,17 @@ templ gameStats(v service.GameView) {
 							}
 						</tbody>
 					case aroundtheclock.State:
-						<thead class="text-left text-xs uppercase tracking-wider text-white/50">
-							<tr>
-								<th class="py-2 font-semibold">{ T(ctx).Player() }</th>
-								<th class="py-2 text-right font-semibold">{ T(ctx).Darts() }</th>
-								<th class="py-2 text-right font-semibold">{ T(ctx).Hits() }</th>
-								<th class="py-2 text-right font-semibold">{ T(ctx).HitRate() }</th>
-							</tr>
-						</thead>
+						@hitStatsHeader()
 						<tbody class="divide-y divide-white/5">
 							for _, ps := range st.Players {
-								<tr>
-									<td class="py-2 font-semibold">{ playerName(ctx, v, ps.PlayerID) }</td>
-									<td class="py-2 text-right">{ strconv.Itoa(ps.Stats.Darts) }</td>
-									<td class="py-2 text-right">{ strconv.Itoa(ps.Stats.Hits) }</td>
-									<td class="py-2 text-right">{ T(ctx).Percent(ps.Stats.HitRate) }</td>
-								</tr>
+								@hitStatsRow(v, ps.PlayerID, ps.Stats.Darts, ps.Stats.Hits, ps.Stats.HitRate)
+							}
+						</tbody>
+					case segmenttraining.State:
+						@hitStatsHeader()
+						<tbody class="divide-y divide-white/5">
+							for _, ps := range st.Players {
+								@hitStatsRow(v, ps.PlayerID, ps.Stats.Darts, ps.Stats.Hits, ps.Stats.HitRate)
 							}
 						</tbody>
 					case cricket.State:
@@ -775,15 +780,20 @@ templ legDots(v service.GameView, l playerLine) {
 // number. The keys follow the chosen multiplier with CSS only: D1…D20 and Bullseye for
 // double, T1…T20 for triple, where the bull is greyed out (there is no triple bull).
 templ keypad(v service.GameView, action string) {
-	{{ target := currentTarget(v) }}
+	{{ target := currentTarget(v).Number }}
 	<form
 		hx-post={ action }
 		hx-target="#board"
 		hx-swap="outerHTML"
 		class="group/keypad flex flex-col gap-3"
 	>
-		<div class="grid grid-cols-3 gap-1 rounded-2xl bg-pub-800 p-1" role="group" aria-label={ T(ctx).Multiplier() }>
-			@segmentButton(dartboard.Single, T(ctx).Single(), true)
+		<div class={ "grid gap-1 rounded-2xl bg-pub-800 p-1", templ.KV("grid-cols-4", v.Game.Mode == game.ModeSegmentTraining), templ.KV("grid-cols-3", v.Game.Mode != game.ModeSegmentTraining) } role="group" aria-label={ T(ctx).Multiplier() }>
+			if v.Game.Mode == game.ModeSegmentTraining {
+				@segmentButton(dartboard.Inner, T(ctx).Inner(), true)
+				@segmentButton(dartboard.Outer, T(ctx).Outer(), false)
+			} else {
+				@segmentButton(dartboard.Single, T(ctx).Single(), true)
+			}
 			@segmentButton(dartboard.Double, T(ctx).Double(), false)
 			@segmentButton(dartboard.Triple, T(ctx).Triple(), false)
 		</div>
@@ -815,18 +825,20 @@ templ keypad(v service.GameView, action string) {
 	</form>
 }
 
-// dartInput enters the next dart. In around the clock only hitting the target or not
+// dartInput enters the next dart. In around the clock and segment training only hitting the target or not
 // matters, so there are buttons for that; the full keypad is folded away for the rare
 // case someone wants to enter the exact number.
 templ dartInput(v service.GameView, action string) {
-	{{ target := currentTarget(v) }}
+	{{ goal := currentTarget(v) }}
+	{{ target := goal.Number }}
 	if target == 0 {
 		@keypad(v, action)
 	} else {
-		{{ skips := v.Game.Rules.(*aroundtheclock.Settings).MultiplierSkips && target != dartboard.BullNumber }}
+		{{ rules, clock := v.Game.Rules.(*aroundtheclock.Settings) }}
+		{{ skips := clock && rules.MultiplierSkips && target != dartboard.BullNumber }}
 		<div class="flex flex-col gap-3">
 			<div class={ "grid gap-2", templ.KV("grid-cols-2", !skips), templ.KV("grid-cols-3", skips) }>
-				@quickDart(action, target, dartboard.Single, T(ctx).Hit(), skips, "3rem", "h-24 bg-board-green shadow-board-green/40")
+				@quickDart(action, target, cmp.Or(goal.Segment, dartboard.Single), T(ctx).Hit(), skips, "3rem", "h-24 bg-board-green shadow-board-green/40")
 				if skips {
 					@quickDart(action, target, dartboard.Double, "D"+targetLabel(T(ctx), target), false, "1.875rem", "h-16 bg-board-green/75 shadow-board-green/30")
 					@quickDart(action, target, dartboard.Triple, "T"+targetLabel(T(ctx), target), false, "1.875rem", "h-16 bg-board-green/75 shadow-board-green/30")
@@ -955,19 +967,19 @@ templ turnDartsList(v service.GameView, darts []throw.Dart, complete bool) {
 // The dart just thrown flies in.
 templ dartTile(v service.GameView, d throw.Dart) {
 	if mayEditDart(v, d) {
-		<button type="button" class={ dartTileClasses(v, d), "hover:brightness-110 active:scale-95" } title={ T(ctx).Correct() } hx-get={ dartEditURL(v, d) } hx-target="#board" hx-swap="outerHTML">@fitText(dartLabel(T(ctx), d), "2.25rem")</button>
+		<button type="button" class={ dartTileClasses(v, d), "hover:brightness-110 active:scale-95" } title={ T(ctx).Correct() } hx-get={ dartEditURL(v, d) } hx-target="#board" hx-swap="outerHTML">@fitText(gameDartLabel(T(ctx), v, d), "2.25rem")</button>
 	} else {
-		<span class={ dartTileClasses(v, d) }>@fitText(dartLabel(T(ctx), d), "2.25rem")</span>
+		<span class={ dartTileClasses(v, d) }>@fitText(gameDartLabel(T(ctx), v, d), "2.25rem")</span>
 	}
 }
 
 // dartLink shows a dart in the history; the player it belongs to can click it to correct it.
-// Misses are red, in around the clock darts that hit the target green.
+// Misses are red, darts that hit the target are green.
 templ dartLink(v service.GameView, d throw.Dart) {
 	if mayEditDart(v, d) {
-		<a href="#" title={ T(ctx).Correct() } class={ "rounded-md px-1.5 py-0.5 font-semibold transition hover:ring-1 hover:ring-white/40", dartChipColors(v, d) } hx-get={ dartEditURL(v, d) } hx-target="#board" hx-swap="outerHTML">{ dartLabel(T(ctx), d) }</a>
+		<a href="#" title={ T(ctx).Correct() } class={ "rounded-md px-1.5 py-0.5 font-semibold transition hover:ring-1 hover:ring-white/40", dartChipColors(v, d) } hx-get={ dartEditURL(v, d) } hx-target="#board" hx-swap="outerHTML">{ gameDartLabel(T(ctx), v, d) }</a>
 	} else {
-		<span class={ "rounded-md px-1.5 py-0.5 font-semibold", dartChipColors(v, d) }>{ dartLabel(T(ctx), d) }</span>
+		<span class={ "rounded-md px-1.5 py-0.5 font-semibold", dartChipColors(v, d) }>{ gameDartLabel(T(ctx), v, d) }</span>
 	}
 }
 
@@ -1010,7 +1022,7 @@ templ hideKeypadButton(v service.GameView) {
 templ editPanel(v service.GameView, d throw.Dart) {
 	<div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-400/50 bg-sky-400/10 px-4 py-3">
 		<span>
-			<span class="font-display text-xl font-extrabold uppercase text-sky-300">{ T(ctx).CorrectDart() }</span> { T(ctx).DartBy(dartLabel(T(ctx), d), dartThrower(ctx, v, d.ID)) }
+			<span class="font-display text-xl font-extrabold uppercase text-sky-300">{ T(ctx).CorrectDart() }</span> { T(ctx).DartBy(gameDartLabel(T(ctx), v, d), dartThrower(ctx, v, d.ID)) }
 			<span class="block text-sm text-white/60">{ T(ctx).CorrectHint() }</span>
 		</span>
 		<button type="button" class="rounded-xl border border-white/20 px-4 py-2 text-sm font-semibold hover:bg-white/10" hx-get={ gameURL(v.Game.ID, "/board") } hx-target="#board" hx-swap="outerHTML">{ T(ctx).Cancel() }</button>
@@ -1018,17 +1030,21 @@ templ editPanel(v service.GameView, d throw.Dart) {
 }
 
 // aroundTheClockHistory lists the turns, newest first; dartLink colors hits and misses.
+templ targetHistoryHeader() {
+	<thead class="text-left text-xs uppercase tracking-wider text-white/50">
+		<tr>
+			<th class="py-2 font-semibold">{ T(ctx).Round() }</th>
+			<th class="py-2 font-semibold">{ T(ctx).Player() }</th>
+			<th class="py-2 font-semibold">{ T(ctx).Darts() }</th>
+			<th class="py-2 text-right font-semibold">{ T(ctx).Hits() }</th>
+			<th class="py-2 text-right font-semibold">{ T(ctx).Target() }</th>
+		</tr>
+	</thead>
+}
+
 templ aroundTheClockHistory(v service.GameView, st aroundtheclock.State) {
 	@historyPanel() {
-		<thead class="text-left text-xs uppercase tracking-wider text-white/50">
-			<tr>
-				<th class="py-2 font-semibold">{ T(ctx).Round() }</th>
-				<th class="py-2 font-semibold">{ T(ctx).Player() }</th>
-				<th class="py-2 font-semibold">{ T(ctx).Darts() }</th>
-				<th class="py-2 text-right font-semibold">{ T(ctx).Hits() }</th>
-				<th class="py-2 text-right font-semibold">{ T(ctx).Target() }</th>
-			</tr>
-		</thead>
+		@targetHistoryHeader()
 		<tbody class="divide-y divide-white/5">
 			for i := len(st.Turns) - 1; i >= 0; i-- {
 				@legSeparator(v, st.Turns[i].Set, st.Turns[i].Leg, i == len(st.Turns)-1 || st.Turns[i+1].Set != st.Turns[i].Set || st.Turns[i+1].Leg != st.Turns[i].Leg, 5)
@@ -1054,6 +1070,32 @@ templ aroundTheClockHistoryRow(v service.GameView, t aroundtheclock.Turn) {
 			} else {
 				{ targetLabel(T(ctx), t.Target) }
 			}
+		</td>
+	</tr>
+}
+
+templ segmentTrainingHistory(v service.GameView, st segmenttraining.State) {
+	@historyPanel() {
+		@targetHistoryHeader()
+		<tbody class="divide-y divide-white/5">
+			for i := len(st.Turns) - 1; i >= 0; i-- {
+				@legSeparator(v, st.Turns[i].Set, st.Turns[i].Leg, i == len(st.Turns)-1 || st.Turns[i+1].Set != st.Turns[i].Set || st.Turns[i+1].Leg != st.Turns[i].Leg, 5)
+				@segmentTrainingHistoryRow(v, st.Turns[i])
+			}
+		</tbody>
+	}
+}
+
+templ segmentTrainingHistoryRow(v service.GameView, t segmenttraining.Turn) {
+	<tr>
+		<td class="py-2 text-white/50">{ strconv.Itoa(t.Round) }</td>
+		<td class="py-2 font-semibold">{ playerName(ctx, v, t.PlayerID) }</td>
+		<td class="py-2">
+			@turnDartsList(v, t.Darts, t.Complete)
+		</td>
+		<td class="py-2 text-right">{ strconv.Itoa(countTrue(t.Hits)) }</td>
+		<td class="py-2 text-right">
+			{ segmentName(T(ctx), t.Target.Segment) } { strconv.Itoa(int(t.Target.Number)) }
 		</td>
 	</tr>
 }
@@ -1299,4 +1341,24 @@ templ thumbButton(gameID, playerID int64, up, chosen bool) {
 			👎
 		}
 	</button>
+}
+
+templ hitStatsHeader() {
+	<thead class="text-left text-xs uppercase tracking-wider text-white/50">
+		<tr>
+			<th class="py-2 font-semibold">{ T(ctx).Player() }</th>
+			<th class="py-2 text-right font-semibold">{ T(ctx).Darts() }</th>
+			<th class="py-2 text-right font-semibold">{ T(ctx).Hits() }</th>
+			<th class="py-2 text-right font-semibold">{ T(ctx).HitRate() }</th>
+		</tr>
+	</thead>
+}
+
+templ hitStatsRow(v service.GameView, id int64, darts, hits int, rate float64) {
+	<tr>
+		<td class="py-2 font-semibold">{ playerName(ctx, v, id) }</td>
+		<td class="py-2 text-right">{ strconv.Itoa(darts) }</td>
+		<td class="py-2 text-right">{ strconv.Itoa(hits) }</td>
+		<td class="py-2 text-right">{ T(ctx).Percent(rate) }</td>
+	</tr>
 }

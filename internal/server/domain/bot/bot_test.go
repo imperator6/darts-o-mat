@@ -10,6 +10,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
 )
@@ -49,6 +50,7 @@ func TestStrengths(t *testing.T) {
 		{Mode: game.ModeX01, Rules: &x01.Settings{StartScore: 501, OutMode: x01.OutModeDouble}},
 		{Mode: game.ModeAroundTheClock, Rules: &aroundtheclock.Settings{}},
 		{Mode: game.ModeCricket, Rules: &cricket.Settings{Variant: cricket.VariantStandard}},
+		{Mode: game.ModeSegmentTraining, Rules: &segmenttraining.Settings{Inner: true, Outer: true, Double: true, Triple: true, Hits: segmenttraining.DefaultHits}},
 	}
 	for _, settings := range modes {
 		t.Run(string(settings.Mode), func(t *testing.T) {
@@ -149,7 +151,9 @@ func measure(t *testing.T, r *rand.Rand, settings game.Settings, spreadUM int) f
 	t.Helper()
 	g := game.Game{Settings: settings, Participants: []game.Participant{{PlayerID: 1, BotSpreadUM: spreadUM}}}
 	var darts, score int
-	for range strengthLegs(spreadUM) {
+	for i := range strengthLegs(spreadUM) {
+		// Give each game its own sequence of targets in segment training.
+		g.ID = int64(i + 1)
 		switch st := playLeg(t, r, g).(type) {
 		case x01.State:
 			darts, score = darts+st.Players[0].Stats.Darts, score+int(st.Players[0].Stats.Points)
@@ -157,6 +161,8 @@ func measure(t *testing.T, r *rand.Rand, settings game.Settings, spreadUM int) f
 			darts, score = darts+st.Players[0].Stats.Darts, score+st.Players[0].Stats.Hits
 		case cricket.State:
 			darts, score = darts+st.Players[0].Stats.Darts, score+st.Players[0].Stats.Marks
+		case segmenttraining.State:
+			darts, score = darts+st.Players[0].Stats.Darts, score+st.Players[0].Stats.Hits
 		}
 	}
 	switch settings.Mode {

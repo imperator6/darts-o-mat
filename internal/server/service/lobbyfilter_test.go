@@ -7,6 +7,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/tournament"
 )
@@ -23,6 +24,7 @@ func TestLobbyFilterMatch(t *testing.T) {
 	atcBull := game.Settings{Mode: game.ModeAroundTheClock, Legs: 1, Sets: 1, Rules: &aroundtheclock.Settings{Bull: true}}
 	cricketStd := game.Settings{Mode: game.ModeCricket, Legs: 1, Sets: 1, Rules: &cricket.Settings{Variant: cricket.VariantStandard}}
 	cricketTen := game.Settings{Mode: game.ModeCricket, Legs: 1, Sets: 1, Rules: &cricket.Settings{Variant: cricket.VariantStandard, FromTen: true}}
+	segment := game.Settings{Mode: game.ModeSegmentTraining, Legs: 1, Sets: 1, Rules: &segmenttraining.Settings{Inner: true, Outer: false, Double: true, Triple: false, Hits: 15}}
 
 	tests := []struct {
 		name   string
@@ -54,6 +56,11 @@ func TestLobbyFilterMatch(t *testing.T) {
 		{"cricket from fifteen, a cricket from ten", LobbyFilter{Rules: CricketFilter{FromTen: No}}, lobbyOf(cricketTen, false, ""), false},
 		{"any cricket variant", LobbyFilter{Rules: CricketFilter{}}, lobbyOf(cricketStd, false, ""), true},
 		{"the variant never fits X01", LobbyFilter{Rules: CricketFilter{}}, lobbyOf(x501, false, ""), false},
+		{"segment type enabled", LobbyFilter{Rules: SegmentTrainingFilter{Inner: Yes, Outer: No, Double: Yes, Triple: No}}, lobbyOf(segment, false, ""), true},
+		{"segment type disabled", LobbyFilter{Rules: SegmentTrainingFilter{Inner: No}}, lobbyOf(segment, false, ""), false},
+		{"segment hits", LobbyFilter{Rules: SegmentTrainingFilter{Hits: 15}}, lobbyOf(segment, false, ""), true},
+		{"other segment hits", LobbyFilter{Rules: SegmentTrainingFilter{Hits: 10}}, lobbyOf(segment, false, ""), false},
+		{"segment filter never fits X01", LobbyFilter{Rules: SegmentTrainingFilter{Inner: Yes}}, lobbyOf(x501, false, ""), false},
 		{"check-out", LobbyFilter{Rules: X01Filter{OutMode: x01.OutModeDouble}}, lobbyOf(x501, false, ""), true},
 		{"other check-out", LobbyFilter{Rules: X01Filter{OutMode: x01.OutModeMaster}}, lobbyOf(x501, false, ""), false},
 		{"legs", LobbyFilter{Legs: 3}, lobbyOf(x501, false, ""), true},
@@ -119,6 +126,10 @@ func TestLobbyFilterFromQuery(t *testing.T) {
 	q, _ = url.ParseQuery("mode=cricket&variant=nonsense")
 	if got, want := LobbyFilterFromQuery(q), (LobbyFilter{Mode: game.ModeCricket, Rules: CricketFilter{}}); got != want {
 		t.Errorf("Cricket with a nonsense variant: got %+v, want %+v", got, want)
+	}
+	q, _ = url.ParseQuery("mode=segment_training&inner=yes&outer=no&double=yes&triple=no&hits=15")
+	if got, want := LobbyFilterFromQuery(q), (LobbyFilter{Mode: game.ModeSegmentTraining, Rules: SegmentTrainingFilter{Inner: Yes, Outer: No, Double: Yes, Triple: No, Hits: 15}}); got != want {
+		t.Errorf("Segment training: got %+v, want %+v", got, want)
 	}
 	q, _ = url.ParseQuery("start_score=501&bull=yes")
 	if got := LobbyFilterFromQuery(q); got.Active() {

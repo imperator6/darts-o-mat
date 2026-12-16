@@ -1,0 +1,400 @@
+package segmenttraining
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/sj14/darts-o-mat/internal/common/dartboard"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
+	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
+)
+
+func TestSettingsValidate(t *testing.T) {
+	t.Parallel()
+	ok := Settings{Inner: true, Hits: DefaultHits}
+	if err := ok.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for name, s := range map[string]Settings{
+		"no segment": {Hits: DefaultHits},
+		"no hits":    {Outer: true},
+		"too many":   {Double: true, Hits: 101},
+	} {
+		if err := s.Validate(); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+	for name, s := range map[string]Settings{
+		"inner":       {Inner: true, Hits: 1},
+		"outer":       {Outer: true, Hits: 5},
+		"double":      {Double: true, Hits: 10},
+		"triple":      {Triple: true, Hits: 15},
+		"all at once": {Inner: true, Outer: true, Double: true, Triple: true, Hits: 100},
+	} {
+		if err := s.Validate(); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestSegments(t *testing.T) {
+	t.Parallel()
+	s := Settings{Inner: true, Double: true, Triple: true}
+	want := []dartboard.Segment{dartboard.Inner, dartboard.Double, dartboard.Triple}
+	if got := s.Segments(); !slices.Equal(got, want) {
+		t.Errorf("segments = %v, want %v", got, want)
+	}
+}
+
+// The target draw uses only enabled segment types and numbers 1 to 20 (never the bull),
+// covers everything enabled across turns, and is deterministic for a game and turn.
+func TestTargetDraw(t *testing.T) {
+	t.Parallel()
+	segments := []dartboard.Segment{dartboard.Inner, dartboard.Outer, dartboard.Double, dartboard.Triple}
+	seenNumbers := map[uint8]bool{}
+	seenSegments := map[dartboard.Segment]bool{}
+	for gameID := int64(1); gameID <= 200; gameID++ {
+		for round := 1; round <= 5; round++ {
+			target := drawTarget(segments, gameID, 1, 1, round)
+			if target.Number < 1 || target.Number > 20 {
+				t.Fatalf("target number %d out of range", target.Number)
+			}
+			if target.Segment != dartboard.Inner && target.Segment != dartboard.Outer &&
+				target.Segment != dartboard.Double && target.Segment != dartboard.Triple {
+				t.Fatalf("target segment %v is not selectable", target.Segment)
+			}
+			if again := drawTarget(segments, gameID, 1, 1, round); again != target {
+				t.Errorf("same round drew %v, then %v", target, again)
+			}
+			seenNumbers[target.Number] = true
+			seenSegments[target.Segment] = true
+		}
+	}
+	if len(seenNumbers) != 20 {
+		t.Errorf("drew %d numbers, want all 20", len(seenNumbers))
+	}
+	if len(seenSegments) != len(segments) {
+		t.Errorf("drew %d segment types, want %d", len(seenSegments), len(segments))
+	}
+
+	// Only the enabled segment types are drawn.
+	for gameID := int64(1); gameID <= 50; gameID++ {
+		target := drawTarget([]dartboard.Segment{dartboard.Triple}, gameID, 1, 1, 1)
+		if target.Segment != dartboard.Triple {
+			t.Fatalf("game %d drew segment %v, want triple", gameID, target.Segment)
+		}
+	}
+}
+
+// Only an exact match of number and segment counts; a plain single (side unknown) does
+// not, and neither does a dart in another segment of the same number.
+func TestTargetHitExact(t *testing.T) {
+	t.Parallel()
+	for _, segment := range []dartboard.Segment{dartboard.Inner, dartboard.Outer, dartboard.Double, dartboard.Triple} {
+		target := Target{Number: 20, Segment: segment}
+		if !target.Hit(throw.Dart{Number: 20, Segment: segment}) {
+			t.Errorf("%v: exact hit doesn't count", segment)
+		}
+		for _, other := range []dartboard.Segment{dartboard.Single, dartboard.Miss, dartboard.NoSegment, dartboard.Inner, dartboard.Outer, dartboard.Double, dartboard.Triple} {
+			if other != segment && target.Hit(throw.Dart{Number: 20, Segment: other}) {
+				t.Errorf("%v: dart on %v counts", segment, other)
+			}
+		}
+		if target.Hit(throw.Dart{Number: 1, Segment: segment}) {
+			t.Errorf("%v: dart on another number counts", segment)
+		}
+	}
+	if (Target{Number: 20, Segment: dartboard.Inner}).Hit(throw.Dart{Number: dartboard.BullNumber, Segment: dartboard.Bull}) {
+		t.Error("bull counts as an inner 20")
+	}
+}
+
+func replay(t *testing.T, s Settings, log turn.Log) State {
+	t.Helper()
+	st, err := PlayLog(s, log.PlayerIDs, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
+// currentTargetOf returns the target of the player who is up in the state.
+func currentTargetOf(t *testing.T, st State) (int64, Target) {
+	t.Helper()
+	if st.CurrentPlayerID == nil {
+		t.Fatal("no current player")
+	}
+	p, ok := st.Player(*st.CurrentPlayerID)
+	if !ok {
+		t.Fatalf("current player %d not found", *st.CurrentPlayerID)
+	}
+	if p.Target.Number == 0 {
+		t.Fatal("current player has no target")
+	}
+	return p.PlayerID, p.Target
+}
+
+// A hit counts and keeps the turn going; a plain single with the same number and a dart
+// in another segment don't count. Reaching the hits wins the leg, and the stats add up.
+func TestPlayHitsAndLeg(t *testing.T) {
+	t.Parallel()
+	settings := Settings{Inner: true, Hits: 2}
+	players := []int64{1, 2}
+	log := turn.Log{PlayerIDs: players, Legs: 1, Sets: 1, GameID: 7}
+	st := replay(t, settings, log)
+	_, target := currentTargetOf(t, st)
+	if target.Segment != dartboard.Inner {
+		t.Fatalf("target segment %v, want inner", target.Segment)
+	}
+
+	miss := throw.Dart{ID: 1, PlayerID: 1, Number: target.Number, Segment: dartboard.Single}
+	miss2 := throw.Dart{ID: 2, PlayerID: 1, Number: target.Number, Segment: dartboard.Outer}
+	hit := throw.Dart{ID: 3, PlayerID: 1, Number: target.Number, Segment: dartboard.Inner}
+	log.Entries = []throw.Dart{miss, miss2, hit}
+	st = replay(t, settings, log)
+	if len(st.Turns) != 1 {
+		t.Fatalf("turns = %d, want 1", len(st.Turns))
+	}
+	tr := st.Turns[0]
+	if tr.Target != target {
+		t.Errorf("turn target = %v, want %v", tr.Target, target)
+	}
+	if want := []bool{false, false, true}; !slices.Equal(tr.Hits, want) {
+		t.Errorf("turn hits = %v, want %v", tr.Hits, want)
+	}
+	if !tr.Complete {
+		t.Error("finished turn isn't complete")
+	}
+	if counted, ok := st.Hit(miss.ID); !ok || counted {
+		t.Errorf("hit(%d) = %v, %v, want false, true", miss.ID, counted, ok)
+	}
+	if counted, ok := st.Hit(hit.ID); !ok || !counted {
+		t.Errorf("hit(%d) = %v, %v, want true, true", hit.ID, counted, ok)
+	}
+	p1, _ := st.Player(1)
+	if p1.Hits != 1 || p1.Stats.Darts != 3 || p1.Stats.Hits != 1 || p1.Stats.HitRate != 1.0/3 {
+		t.Errorf("player 1 after first turn: %+v", p1)
+	}
+
+	// Player 2 throws three misses.
+	for range 3 {
+		log.Entries = append(log.Entries, throw.Dart{ID: int64(len(log.Entries) + 1), PlayerID: 2, Segment: dartboard.Miss})
+	}
+	st = replay(t, settings, log)
+	// Player 1 hits the target of the next turn with the first dart and wins the leg.
+	_, target = currentTargetOf(t, st)
+	log.Entries = append(log.Entries, throw.Dart{ID: int64(len(log.Entries) + 1), PlayerID: 1, Number: target.Number, Segment: target.Segment})
+	st = replay(t, settings, log)
+	if !st.GameOver || st.WinnerID == nil || *st.WinnerID != 1 {
+		t.Fatalf("game over %v, winner %v, want player 1", st.GameOver, st.WinnerID)
+	}
+	p1, _ = st.Player(1)
+	if p1.Hits != 2 || p1.Record.Legs != 1 || p1.Stats.Darts != 4 || p1.Stats.Hits != 2 {
+		t.Errorf("player 1 after winning: %+v", p1)
+	}
+	if p1.Stats.HitRate != 0.5 {
+		t.Errorf("hit rate = %v, want 0.5", p1.Stats.HitRate)
+	}
+}
+
+// The target hits count per leg: they reset when a new leg starts, while the game's
+// statistics keep adding up. Each leg goes on after the next starter.
+func TestLegsResetHitsAndRotateStarter(t *testing.T) {
+	t.Parallel()
+	settings := Settings{Triple: true, Hits: 1}
+	players := []int64{1, 2}
+	log := turn.Log{PlayerIDs: players, Legs: 2, Sets: 1, GameID: 11}
+	for len(log.Entries) < 3 {
+		st := replay(t, settings, log)
+		if st.GameOver {
+			break
+		}
+		id, target := currentTargetOf(t, st)
+		log.Entries = append(log.Entries, throw.Dart{ID: int64(len(log.Entries) + 1), PlayerID: id, Number: target.Number, Segment: target.Segment})
+	}
+	st := replay(t, settings, log)
+	if len(log.Entries) != 3 {
+		t.Fatalf("darts = %d, want 3", len(log.Entries))
+	}
+	if !st.GameOver || st.WinnerID == nil || *st.WinnerID != 1 {
+		t.Fatalf("game over %v, winner %v, want player 1", st.GameOver, st.WinnerID)
+	}
+	p1, _ := st.Player(1)
+	p2, _ := st.Player(2)
+	if p1.Record.Legs != 2 || p2.Record.Legs != 1 {
+		t.Errorf("legs = %d and %d, want 2 and 1", p1.Record.Legs, p2.Record.Legs)
+	}
+	if p1.Stats.Darts != 2 || p1.Stats.Hits != 2 || p2.Stats.Darts != 1 || p2.Stats.Hits != 1 {
+		t.Errorf("stats: player 1 %+v, player 2 %+v", p1.Stats, p2.Stats)
+	}
+	if p1.Hits != 1 || p2.Hits != 0 {
+		t.Errorf("current leg hits = %d and %d, want 1 and 0", p1.Hits, p2.Hits)
+	}
+	if len(st.Turns) != 3 {
+		t.Errorf("turns = %d, want 3", len(st.Turns))
+	}
+	for i, tr := range st.Turns {
+		if tr.Leg != i+1 {
+			t.Errorf("turn %d is in leg %d, want %d", i, tr.Leg, i+1)
+		}
+	}
+
+	// After the first leg's winning dart the next leg starts with its hits reset, before
+	// its first dart.
+	firstLeg := turn.Log{PlayerIDs: players, Legs: 2, Sets: 1, GameID: 11}
+	st = replay(t, settings, firstLeg)
+	_, target := currentTargetOf(t, st)
+	firstLeg.Entries = []throw.Dart{{ID: 1, PlayerID: 1, Number: target.Number, Segment: target.Segment}}
+	st = replay(t, settings, firstLeg)
+	if st.GameOver || st.Leg != 2 || st.LegWinner == nil || *st.LegWinner != 1 {
+		t.Errorf("after first leg: over %v leg %d winner %v", st.GameOver, st.Leg, st.LegWinner)
+	}
+	p1, _ = st.Player(1)
+	p2, _ = st.Player(2)
+	if p1.Hits != 0 || p2.Hits != 0 {
+		t.Errorf("hits in new leg = %d, %d, want 0, 0", p1.Hits, p2.Hits)
+	}
+	if p1.Stats.Hits != 1 || p1.Stats.Darts != 1 {
+		t.Errorf("player 1 stats after leg = %+v", p1.Stats)
+	}
+	if id, _ := currentTargetOf(t, st); id != 2 {
+		t.Errorf("next leg starts with player %d, want 2", id)
+	}
+}
+
+// At the round limit the player ahead in hits in the current leg wins it, with the
+// later thrower of a tie ahead.
+func TestRoundLimit(t *testing.T) {
+	t.Parallel()
+	settings := Settings{Double: true, Hits: 5}
+	players := []int64{1, 2}
+	log := turn.Log{PlayerIDs: players, Legs: 1, Sets: 1, RoundLimit: 1, GameID: 3}
+	st := replay(t, settings, log)
+	_, target := currentTargetOf(t, st)
+	// Player 1: one hit, two misses.
+	log.Entries = []throw.Dart{
+		{ID: 1, PlayerID: 1, Number: target.Number, Segment: dartboard.Double},
+		{ID: 2, PlayerID: 1, Segment: dartboard.Miss},
+		{ID: 3, PlayerID: 1, Segment: dartboard.Miss},
+	}
+	st = replay(t, settings, log)
+	// Player 2: three misses, so player 1 is ahead when the round ends.
+	for range 3 {
+		log.Entries = append(log.Entries, throw.Dart{ID: int64(len(log.Entries) + 1), PlayerID: 2, Segment: dartboard.Miss})
+	}
+	st = replay(t, settings, log)
+	if !st.GameOver || st.WinnerID == nil || *st.WinnerID != 1 {
+		t.Fatalf("round limit: over %v, winner %v, want player 1", st.GameOver, st.WinnerID)
+	}
+	if st.LegWinner != nil {
+		// The game ended with the round limit, so no leg is left waiting.
+		t.Errorf("leg winner = %d after the game ended at the round limit", *st.LegWinner)
+	}
+}
+
+// A tie at the round limit goes to the player who threw later in the round.
+func TestRoundLimitTie(t *testing.T) {
+	t.Parallel()
+	settings := Settings{Outer: true, Hits: 5}
+	players := []int64{1, 2}
+	log := turn.Log{PlayerIDs: players, Legs: 1, Sets: 1, RoundLimit: 1, GameID: 4}
+	st := replay(t, settings, log)
+	_, target1 := currentTargetOf(t, st)
+	log.Entries = []throw.Dart{
+		{ID: 1, PlayerID: 1, Number: target1.Number, Segment: target1.Segment},
+		{ID: 2, PlayerID: 1, Segment: dartboard.Miss},
+		{ID: 3, PlayerID: 1, Segment: dartboard.Miss},
+	}
+	st = replay(t, settings, log)
+	_, target2 := currentTargetOf(t, st)
+	log.Entries = append(log.Entries,
+		throw.Dart{ID: 4, PlayerID: 2, Number: target2.Number, Segment: target2.Segment},
+		throw.Dart{ID: 5, PlayerID: 2, Segment: dartboard.Miss},
+		throw.Dart{ID: 6, PlayerID: 2, Segment: dartboard.Miss},
+	)
+	st = replay(t, settings, log)
+	if !st.GameOver || st.WinnerID == nil || *st.WinnerID != 2 {
+		t.Fatalf("round limit tie: over %v, winner %v, want player 2", st.GameOver, st.WinnerID)
+	}
+}
+
+// The state hands out whether darts of a turn hit the target and ignores darts outside
+// turns (bull-off).
+func TestHitOutsideTurns(t *testing.T) {
+	t.Parallel()
+	settings := Settings{Inner: true, Hits: 1}
+	st, err := PlayLog(settings, []int64{1, 2}, turn.Log{
+		PlayerIDs: []int64{1, 2}, Legs: 1, Sets: 1, BullOff: true,
+		Entries: []throw.Dart{
+			{ID: 1, PlayerID: 1, Number: 25, Segment: dartboard.Bull},
+			{ID: 2, PlayerID: 2, Number: 25, Segment: dartboard.Bullseye},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := st.Hit(1); ok {
+		t.Error("bull-off dart reported as part of a turn")
+	}
+	if len(st.Turns) != 0 {
+		t.Errorf("turns = %d during bull-off, want 0", len(st.Turns))
+	}
+}
+
+// Replaying the same log with the same game ID gives the same target for every turn,
+// with a different game ID the draw may differ.
+func TestDeterministicReplay(t *testing.T) {
+	t.Parallel()
+	settings := Settings{Inner: true, Outer: true, Double: true, Triple: true, Hits: 5}
+	players := []int64{1, 2}
+	darts := []throw.Dart{
+		{ID: 1, PlayerID: 1, Segment: dartboard.Miss},
+		{ID: 2, PlayerID: 1, Segment: dartboard.Miss},
+		{ID: 3, PlayerID: 1, Segment: dartboard.Miss},
+		{ID: 4, PlayerID: 2, Segment: dartboard.Miss},
+	}
+	first := replay(t, settings, turn.Log{Entries: darts, PlayerIDs: players, Legs: 1, Sets: 1, GameID: 99})
+	second := replay(t, settings, turn.Log{Entries: darts, PlayerIDs: players, Legs: 1, Sets: 1, GameID: 99})
+	if len(first.Turns) != len(second.Turns) || len(first.Turns) == 0 {
+		t.Fatalf("turn counts differ or none: %d, %d", len(first.Turns), len(second.Turns))
+	}
+	for i := range first.Turns {
+		if first.Turns[i].Target != second.Turns[i].Target {
+			t.Errorf("turn %d target %v then %v", i, first.Turns[i].Target, second.Turns[i].Target)
+		}
+	}
+}
+
+func TestSharedRoundTarget(t *testing.T) {
+	t.Parallel()
+	settings := Settings{Inner: true, Outer: true, Double: true, Triple: true, Hits: 20}
+	log := turn.Log{GameID: 42, PlayerIDs: []int64{7, 13, 19}}
+	for round := 1; round <= 2; round++ {
+		want := drawTarget(settings.Segments(), log.GameID, 1, 1, round)
+		for _, id := range log.PlayerIDs {
+			st := replay(t, settings, log)
+			if current, target := currentTargetOf(t, st); current != id || target != want || st.Round != round {
+				t.Fatalf("round %d: player %d aims at %v, want player %d aiming at %v", st.Round, current, target, id, want)
+			}
+			for _, p := range st.Players {
+				if p.Target != want {
+					t.Errorf("round %d: player %d shows %v, want %v", round, p.PlayerID, p.Target, want)
+				}
+			}
+			for range 3 {
+				log.Entries = append(log.Entries, throw.Dart{ID: int64(len(log.Entries) + 1), PlayerID: id, Number: want.Number, Segment: want.Segment})
+			}
+		}
+	}
+	st := replay(t, settings, log)
+	for _, p := range st.Players {
+		if p.Hits != 6 {
+			t.Errorf("player %d scored %d hits, want 6", p.PlayerID, p.Hits)
+		}
+	}
+	for _, visit := range st.Turns {
+		if visit.Target != drawTarget(settings.Segments(), log.GameID, visit.Set, visit.Leg, visit.Round) {
+			t.Errorf("wrong target in history: %+v", visit)
+		}
+	}
+}

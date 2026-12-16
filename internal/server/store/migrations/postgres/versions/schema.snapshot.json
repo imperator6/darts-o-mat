@@ -1,7 +1,7 @@
 {
   "format": 1,
   "dialect": "postgres",
-  "latest": "20261216000001_fill_missing_player_colors_and_dart_numbers",
+  "latest": "20261216000002_segment_training",
   "tables": [
     {
       "name": "accounts",
@@ -386,6 +386,42 @@
       ],
       "primaryKey": {
         "name": "game_settings_free_throw_pkey",
+        "columns": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "game_settings_segment_training",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "identity": true
+        },
+        {
+          "name": "inner",
+          "type": "boolean"
+        },
+        {
+          "name": "outer",
+          "type": "boolean"
+        },
+        {
+          "name": "double",
+          "type": "boolean"
+        },
+        {
+          "name": "triple",
+          "type": "boolean"
+        },
+        {
+          "name": "hits",
+          "type": "bigint"
+        }
+      ],
+      "primaryKey": {
+        "name": "game_settings_segment_training_pkey",
         "columns": [
           "id"
         ]

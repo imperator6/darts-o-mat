@@ -85,6 +85,9 @@ type Log struct {
 	// RoundLimit is how many rounds a leg lasts at most; 0 counts as the package's
 	// RoundLimit.
 	RoundLimit int
+	// GameID identifies the game, e.g. for a mode that draws random targets
+	// deterministically per game and round; 0 for a game without an ID.
+	GameID int64
 }
 
 // Turn returns the order of play for the log's settings.

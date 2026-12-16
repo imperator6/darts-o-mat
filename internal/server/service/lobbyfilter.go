@@ -7,6 +7,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/tournament"
 )
@@ -82,6 +83,22 @@ func (f CricketFilter) Match(r game.Rules) bool {
 	return ok && (f.Variant == 0 || rules.Variant == f.Variant) && f.FromTen.matches(rules.FromTen)
 }
 
+// SegmentTrainingFilter narrows down the settings of segment training.
+type SegmentTrainingFilter struct {
+	Inner  Choice // the inner single field
+	Outer  Choice // the outer single field
+	Double Choice
+	Triple Choice
+	Hits   int // how many hits win a leg, 0 for any
+}
+
+func (f SegmentTrainingFilter) Match(r game.Rules) bool {
+	rules, ok := r.(*segmenttraining.Settings)
+	return ok && f.Inner.matches(rules.Inner) && f.Outer.matches(rules.Outer) &&
+		f.Double.matches(rules.Double) && f.Triple.matches(rules.Triple) &&
+		(f.Hits == 0 || rules.Hits == f.Hits)
+}
+
 // rulesFilters read the filter of a mode's settings from the query, one per mode.
 var rulesFilters = map[game.Mode]func(url.Values) RulesFilter{
 	game.ModeX01: func(q url.Values) RulesFilter {
@@ -103,6 +120,16 @@ var rulesFilters = map[game.Mode]func(url.Values) RulesFilter{
 		var v cricket.Variant
 		if v.UnmarshalText([]byte(q.Get("variant"))) == nil {
 			f.Variant = v
+		}
+		return f
+	},
+	game.ModeSegmentTraining: func(q url.Values) RulesFilter {
+		f := SegmentTrainingFilter{
+			Inner: choiceFrom(q.Get("inner")), Outer: choiceFrom(q.Get("outer")),
+			Double: choiceFrom(q.Get("double")), Triple: choiceFrom(q.Get("triple")),
+		}
+		if n, err := strconv.Atoi(q.Get("hits")); err == nil {
+			f.Hits = n
 		}
 		return f
 	},
@@ -156,7 +183,8 @@ func (f LobbyFilter) Apply(lobbies []OpenLobby) []OpenLobby {
 // LobbyFilterFromQuery reads the filter from the query of a request: format, mode and the
 // settings of the mode (see rulesFilters: start_score and out_mode for x01, bull and
 // multiplier_skips for around_the_clock, yes or no, variant and from_ten (yes or no) for
-// cricket), legs, sets, bull_off and board_only (yes or no), and form=yes for about the
+// cricket, inner, outer, double and triple (yes or no) and hits for segment_training),
+// legs, sets, bull_off and board_only (yes or no), and form=yes for about the
 // own strength. The settings of a mode count only with the mode, as the form shows them
 // only then. A value that means nothing is left out rather than refused, so an old link
 // still shows a list.

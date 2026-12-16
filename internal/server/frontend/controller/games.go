@@ -383,7 +383,7 @@ func dartFromForm(r *http.Request) (throw.Dart, bool) {
 	if d.Number == dartboard.BullNumber {
 		// The keypad's bull key follows the single/double choice.
 		switch segment {
-		case dartboard.Single:
+		case dartboard.Single, dartboard.Inner, dartboard.Outer:
 			d.Segment = dartboard.Bull
 		case dartboard.Double:
 			d.Segment = dartboard.Bullseye

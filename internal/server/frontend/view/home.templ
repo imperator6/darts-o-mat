@@ -8,6 +8,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
 	"github.com/sj14/darts-o-mat/internal/server/domain/tournament"
@@ -24,11 +25,11 @@ type HomeModel struct {
 
 	Tournaments           []service.TournamentView
 	TournamentInvitations []service.TournamentView
-	Mode        game.Mode // selected mode of the new game, empty until the user picked one
+	Mode                  game.Mode // selected mode of the new game, empty until the user picked one
 	// Settings are preselected in the form of the mode: the account's last of it, see
 	// service.NewSettings.
 	Settings game.Settings
-	Error       Alert
+	Error    Alert
 }
 
 templ Home(m HomeModel) {
@@ -146,7 +147,7 @@ templ recentGames(views []service.GameView) {
 					<a href={ templ.URL(gameURL(v.Game.ID, "")) } class="block rounded-2xl px-3 py-2.5 transition hover:bg-white/5">
 						<div class="flex items-center justify-between gap-2">
 							<span class="font-display text-xl font-semibold uppercase">{ modeLabel(T(ctx), v.Game.Settings) }</span>
-							switch  {
+							switch {
 								case v.Game.Aborted():
 									@statusBadge(abortedStatus(T(ctx), v.Game), "bg-white/10 text-white/50")
 								case !v.Started:
@@ -357,6 +358,7 @@ templ newGame(m HomeModel) {
 			<div class="grid gap-3 sm:grid-cols-2">
 				@modeTile(game.ModeX01, m.Mode, "X01", T(ctx).X01Description(), "501")
 				@modeTile(game.ModeAroundTheClock, m.Mode, T(ctx).AroundTheClock(), T(ctx).AroundTheClockDescription(), "1→20")
+				@modeTile(game.ModeSegmentTraining, m.Mode, T(ctx).SegmentTraining(), T(ctx).SegmentTrainingDescription(), "T20")
 				@modeTile(game.ModeCricket, m.Mode, T(ctx).Cricket(), T(ctx).CricketDescription(), T(ctx).CricketFifteenToTwenty())
 				@modeTile(game.ModeFreeThrow, m.Mode, T(ctx).FreeThrow(), T(ctx).FreeThrowDescription(), "∞")
 			</div>
@@ -398,6 +400,35 @@ templ newGame(m HomeModel) {
 							</div>
 						}
 						@commonOptions(m, T(ctx).AroundTheClock())
+					</form>
+				case game.ModeSegmentTraining:
+					<form method="post" action="/games" class="flex flex-col gap-5">
+						<input type="hidden" name="mode" value="segment_training"/>
+						{{ rules := rulesOf[segmenttraining.Settings](m.Settings) }}
+						@fieldset(T(ctx).TargetFields()) {
+							<div class="flex flex-wrap gap-4">
+								@checkbox("training-inner", "inner", "on", rules.Inner) {
+									{ T(ctx).Inner() }
+								}
+								@checkbox("training-outer", "outer", "on", rules.Outer) {
+									{ T(ctx).Outer() }
+								}
+								@checkbox("training-double", "double", "on", rules.Double) {
+									{ T(ctx).Double() }
+								}
+								@checkbox("training-triple", "triple", "on", rules.Triple) {
+									{ T(ctx).Triple() }
+								}
+							</div>
+						}
+						@fieldset(T(ctx).HitsToWin()) {
+							<div class="flex flex-wrap gap-2">
+								for _, option := range hitOptions {
+									@choice("hits", option.Value, option.Label, option.Value == strconv.Itoa(rules.Hits))
+								}
+							</div>
+						}
+						@commonOptions(m, T(ctx).SegmentTraining())
 					</form>
 				case game.ModeCricket:
 					<form method="post" action="/games" class="flex flex-col gap-5">

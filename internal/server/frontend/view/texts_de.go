@@ -76,7 +76,7 @@ func (textsDE) LandingFeatureText(i int) string {
 		"Ein Programm oder ein Container, mit SQLite fürs Wohnzimmer oder PostgreSQL für mehr. Deine Spiele und Daten bleiben bei dir.",
 		"Unter der AGPL-3.0 lizenziert. Kein Abo, kein Konto bei einem fremden Dienst.",
 		"darts-o-cam erkennt die Darts mit günstigen Kameras am Board und trägt sie ins laufende Spiel ein.",
-		"X01, Around the Clock und Cricket, Legs und Sets, K.-o.- und Jeder-gegen-jeden-Turniere, Freunde, Gäste, Bots zum Üben und Statistiken.",
+		"X01, Around the Clock, Cricket und Segmenttraining, Legs und Sets, K.-o.- und Jeder-gegen-jeden-Turniere, Freunde, Gäste, Bots zum Üben und Statistiken.",
 	}[i%4]
 }
 
@@ -456,7 +456,7 @@ func (textsDE) TurnLimit() string   { return "Zeit pro Zug" }
 func (textsDE) NoTurnLimit() string { return "Unbegrenzt" }
 func (textsDE) QuickMatch() string  { return "Schnelles Spiel" }
 func (textsDE) QuickMatchHint() string {
-	return "Spielt gegen jemanden, der ungefähr so stark ist wie du: Du trittst einem wartenden Spiel bei oder wartest selbst auf einen Gegner. Je länger die Suche dauert, desto größer darf der Unterschied sein. X01 501 mit Double-Out, Around the Clock oder Standard-Cricket, ein Leg, eine Minute pro Zug."
+	return "Spielt gegen jemanden, der ungefähr so stark ist wie du: Du trittst einem wartenden Spiel bei oder wartest selbst auf einen Gegner. Je länger die Suche dauert, desto größer darf der Unterschied sein. X01 501 mit Double-Out, Around the Clock mit Bull zum Schluss, Segmenttraining (alle Felder, 20 Treffer) oder Standard-Cricket, ein Leg, eine Minute pro Zug."
 }
 func (textsDE) FindOpponent() string { return "Gegner suchen" }
 func (textsDE) QuickMatchWaiting() string {
@@ -482,7 +482,7 @@ func (textsDE) RoundLimit() string {
 	return "Höchstens Runden pro Leg"
 }
 func (textsDE) RoundLimitHint() string {
-	return "Nach der letzten Runde gewinnt, wer vorne liegt: bei X01 der niedrigste Rest, bei Around the Clock das weiteste Ziel, bei Cricket die meisten Punkte (bei Cut-Throat die wenigsten), dann die meisten Treffer. Liegen die Besten gleichauf, gewinnt, wer in der Runde später geworfen hat. Freies Werfen endet dort."
+	return "Nach der letzten Runde gewinnt, wer vorne liegt: bei X01 der niedrigste Rest, bei Around the Clock das weiteste Ziel, beim Segmenttraining die meisten Treffer, bei Cricket die meisten Punkte (bei Cut-Throat die wenigsten), dann die meisten Treffer. Liegen die Besten gleichauf, gewinnt, wer in der Runde später geworfen hat. Freies Werfen endet dort."
 }
 func (textsDE) MaxRounds(n int) string {
 	return "Höchstens " + strconv.Itoa(n) + " Runden"
@@ -770,3 +770,17 @@ func (textsDE) ErrFriendSelf() string { return "Du kannst dich nicht selbst als 
 func (textsDE) ErrMatchNotStartable() string {
 	return "Dieses Spiel kann gerade nicht gestartet werden."
 }
+
+func (textsDE) SegmentTraining() string { return "Segmenttraining" }
+
+func (textsDE) SegmentTrainingDescription() string {
+	return "Pro Runde wird ein gemeinsames Zielfeld ausgelost. Nur das genaue Feld zählt. Wer zuerst die gewählte Trefferzahl erreicht, gewinnt das Leg."
+}
+
+func (textsDE) Inner() string { return "Innen" }
+
+func (textsDE) Outer() string { return "Außen" }
+
+func (textsDE) TargetFields() string { return "Zielfelder · mindestens eins auswählen" }
+
+func (textsDE) HitsToWin() string { return "Treffer zum Leggewinn" }

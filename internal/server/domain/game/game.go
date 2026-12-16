@@ -36,10 +36,11 @@ const MaxSkips = 3
 type Mode string
 
 const (
-	ModeX01            Mode = "x01"
-	ModeAroundTheClock Mode = "around_the_clock"
-	ModeCricket        Mode = "cricket"
-	ModeFreeThrow      Mode = "free_throw"
+	ModeX01             Mode = "x01"
+	ModeAroundTheClock  Mode = "around_the_clock"
+	ModeCricket         Mode = "cricket"
+	ModeFreeThrow       Mode = "free_throw"
+	ModeSegmentTraining Mode = "segment_training"
 )
 
 // ErrNoWinner means the settings don't fit a mode without a winner (Mode.NoWinner): it can't
@@ -374,14 +375,14 @@ func (g Game) WaitsForTakeout() bool {
 }
 
 // State is a replayed game's state, of its mode's type: x01.State, aroundtheclock.State,
-// cricket.State or freethrow.State. The part all modes share is its turn.State.
+// cricket.State, segmenttraining.State or freethrow.State. The part all modes share is its turn.State.
 type State interface {
 	Common() turn.State
 }
 
 // Play replays the game's log (darts and takeouts, as stored) and returns its state.
 func (g Game) Play(entries []throw.Dart) (State, error) {
-	log := turn.Log{Entries: entries, PlayerIDs: g.PlayerIDs(), WaitForTakeout: g.WaitsForTakeout(), Legs: g.Legs, Sets: g.Sets, BullOff: g.BullOff, RoundLimit: g.RoundLimit}
+	log := turn.Log{Entries: entries, PlayerIDs: g.PlayerIDs(), WaitForTakeout: g.WaitsForTakeout(), Legs: g.Legs, Sets: g.Sets, BullOff: g.BullOff, RoundLimit: g.RoundLimit, GameID: g.ID}
 	if g.BullOffCloser != nil {
 		if i := slices.Index(g.PlayerIDs(), *g.BullOffCloser); i >= 0 {
 			log.BullOffCloser = &i

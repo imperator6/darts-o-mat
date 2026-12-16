@@ -57,6 +57,18 @@ func TestForm(t *testing.T) {
 	if _, ok := Form(game.ModeCricket, cr[:2]); ok {
 		t.Error("a cricket form from 2 games")
 	}
+
+	st := []Result{
+		{Mode: game.ModeSegmentTraining, Darts: 20, Hits: 10},
+		{Mode: game.ModeSegmentTraining, Darts: 30, Hits: 15},
+		{Mode: game.ModeSegmentTraining, Darts: 50, Hits: 10},
+	}
+	if form, ok := Form(game.ModeSegmentTraining, st); !ok || form != 0.35 {
+		t.Errorf("segment training form = %v, %v; want 0.35 (35 hits in 100 darts)", form, ok)
+	}
+	if _, ok := Form(game.ModeSegmentTraining, st[:2]); ok {
+		t.Error("a segment training form from 2 games")
+	}
 }
 
 func TestSummaryAddsCricket(t *testing.T) {
@@ -83,12 +95,34 @@ func TestSummaryAddsCricket(t *testing.T) {
 	}
 }
 
+func TestSummaryAddsSegmentTraining(t *testing.T) {
+	t.Parallel()
+	var s Summary
+	s.AddResult(Result{Mode: game.ModeSegmentTraining, Won: true, Legs: 1, Sets: 1, BestLeg: 8, Darts: 8, Hits: 4})
+	s.AddResult(Result{Mode: game.ModeSegmentTraining, BestLeg: 6, Darts: 12, Hits: 2})
+	s.AddResult(Result{Mode: game.ModeX01, Darts: 3, Points: 60})
+	s.AddTournamentResult(TournamentResult{Mode: game.ModeSegmentTraining, Won: true})
+	s.AddQuit(Quit{Mode: game.ModeSegmentTraining})
+
+	st := s.SegmentTraining
+	if st.Games != 2 || st.Wins != 1 || st.Legs != 1 || st.Sets != 1 || st.BestLeg != 6 || st.Darts != 20 || st.Hits != 6 || st.HitRate != 0.3 {
+		t.Errorf("segment training = %+v; want 2 games, 1 win, 1 leg, 1 set, best leg 6, 20 darts, 6 hits, rate 0.3", st)
+	}
+	if st.Tournaments != 1 || st.TournamentWins != 1 || st.GamesLeft != 1 {
+		t.Errorf("segment training tournaments = %d/%d, left = %d; want 1/1, 1", st.Tournaments, st.TournamentWins, st.GamesLeft)
+	}
+	if s.X01.Games != 1 || s.X01.Tournaments != 0 || s.X01.GamesLeft != 0 {
+		t.Errorf("another mode counted segment training's: x01 %+v", s.X01)
+	}
+}
+
 func TestFormStep(t *testing.T) {
 	t.Parallel()
 	for mode, want := range map[game.Mode]float64{
-		game.ModeX01:            5,
-		game.ModeAroundTheClock: 0.05,
-		game.ModeCricket:        0.3,
+		game.ModeX01:             5,
+		game.ModeAroundTheClock:  0.05,
+		game.ModeCricket:         0.3,
+		game.ModeSegmentTraining: 0.05,
 	} {
 		if got := FormStep(mode); got != want {
 			t.Errorf("FormStep(%s) = %v, want %v", mode, got, want)

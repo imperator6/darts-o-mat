@@ -120,7 +120,7 @@ In detail:
 - `internal/server/api`: JSON API under `/api` (server)
 - `internal/server/service`: application logic including permission checks (server)
 - `internal/server/auth`: session cookie and middleware (server)
-- `internal/server/domain`: domain logic (board, players, darts, game modes X01, Around the Clock, Cricket and free throw, tournaments, the texts of the imprint and privacy pages, the admin's settings of the server); `internal/common/dartboard` (board geometry) is used by server and camera
+- `internal/server/domain`: domain logic (board, players, darts, game modes X01, Around the Clock, segment training, Cricket and free throw, tournaments, the texts of the imprint and privacy pages, the admin's settings of the server); `internal/common/dartboard` (board geometry) is used by server and camera
 - `internal/server/store`: persistence (server)
 - `internal/common/update`: finds out whether a newer release exists (GitHub, once a day) for the footers of server and camera, see [the rule above](#from-the-home-server-to-saas) (server, camera)
 - `internal/common/profiling`: serves Go's profiles (`net/http/pprof`) on an address of its own with `-pprof` (server, camera), off by default; the web interfaces never serve them, since the profiles have no login

@@ -95,18 +95,21 @@ var strengthSpreads = []int{
 }
 
 // strengths is what a bot plays at each of strengthSpreads, by mode: the 3-dart average
-// in X01 (501 double out), the share of hits in around the clock, the marks per round in
-// cricket; worked out by TestStrengths (legs alone per spread, at most 200 darts each),
-// which also checks them.
+// in X01 (501 double out), the share of hits in around the clock and segment training, the
+// marks per round in cricket; worked out by TestStrengths (legs alone per spread, at most
+// 200 darts each), which also checks them.
 var strengths = map[game.Mode][]float64{
 	game.ModeX01:            {125.49, 112.97, 102.56, 94.62, 87.52, 83.29, 75.23, 70.27, 65.51, 61.4, 54.76, 41.53, 34.93, 26.82, 21.95, 16.74, 12.78, 11.18},
 	game.ModeAroundTheClock: {1, 1, 1, 1, 0.99, 0.98, 0.96, 0.95, 0.92, 0.89, 0.83, 0.67, 0.54, 0.44, 0.3, 0.22, 0.16, 0.1},
 	game.ModeCricket:        {5.92, 5.39, 4.79, 4.42, 4.06, 3.73, 3.44, 3.19, 3, 2.75, 2.38, 1.78, 1.39, 1.1, 0.76, 0.62, 0.48, 0.36},
+	// Segment training: the share of hits of the target field, like around the clock.
+	game.ModeSegmentTraining: {0.84, 0.78, 0.72, 0.67, 0.63, 0.58, 0.55, 0.52, 0.48, 0.45, 0.39, 0.28, 0.22, 0.16, 0.1, 0.07, 0.04, 0.03},
 }
 
 // Strength returns about what a bot with the spread plays in the mode: the 3-dart average
-// in X01, the share of hits in around the clock (0 to 1), the marks per round in cricket,
-// as the players' statistics count them. It is interpolated between the spreads measured.
+// in X01, the share of hits in around the clock and segment training (0 to 1), the marks
+// per round in cricket, as the players' statistics count them. It is interpolated between
+// the spreads measured.
 func Strength(mode game.Mode, spreadUM int) float64 {
 	values := strengths[mode]
 	if len(values) == 0 {

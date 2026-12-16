@@ -8,7 +8,9 @@ import (
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/account"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/stats"
 )
 
@@ -53,6 +55,16 @@ func TestQuickMatch(t *testing.T) {
 	carla := register(t, s, "carla")
 	if v, err := s.QuickMatch(ctx, carla, game.ModeAroundTheClock, nil); err != nil || v.Started {
 		t.Errorf("carla's around the clock: started %v, %v; want waiting", v.Started, err)
+	} else if !v.Game.Rules.(*aroundtheclock.Settings).Bull {
+		t.Error("around the clock quick matches should end with the bull")
+	}
+	training, err := s.QuickMatch(ctx, register(t, s, "emma"), game.ModeSegmentTraining, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := segmenttraining.Settings{Inner: true, Outer: true, Double: true, Triple: true, Hits: 20}
+	if training.Started || !IsQuickMatch(training.Game) || *training.Game.Rules.(*segmenttraining.Settings) != want {
+		t.Errorf("unexpected segment training quick match: %+v", training.Game.Settings)
 	}
 	// Cricket is played the standard way.
 	if v, err := s.QuickMatch(ctx, register(t, s, "dora"), game.ModeCricket, nil); err != nil || v.Started || !IsQuickMatch(v.Game) ||

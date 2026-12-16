@@ -7,14 +7,15 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 )
 
 // DefaultSettings are the settings the start form shows for a mode the account hasn't
 // created a game of yet: one leg without sets, bull-off and time limit, the highest round
 // limit, X01 from 501 with
-// a double to check out, around the clock with the bull at the end, cricket the standard
-// way (the thrower scores).
+// a double to check out, around the clock with the bull at the end, standard cricket,
+// segment training with all four types and twenty hits.
 func DefaultSettings(mode game.Mode) game.Settings {
 	s := game.Settings{Mode: mode, Legs: 1, Sets: 1, RoundLimit: game.MaxRoundLimit, Rules: game.NewRules(mode)}
 	switch rules := s.Rules.(type) {
@@ -24,6 +25,9 @@ func DefaultSettings(mode game.Mode) game.Settings {
 		rules.Bull = true
 	case *cricket.Settings:
 		rules.Variant = cricket.VariantStandard
+	case *segmenttraining.Settings:
+		rules.Inner, rules.Outer, rules.Double, rules.Triple = true, true, true, true
+		rules.Hits = segmenttraining.DefaultHits
 	}
 	return s
 }

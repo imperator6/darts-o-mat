@@ -82,7 +82,7 @@ func (textsEN) LandingFeatureText(i int) string {
 		"One program or one container, with SQLite for the living room or PostgreSQL for more. Your games and data stay with you.",
 		"Licensed under the AGPL-3.0. No subscription, no account at somebody else’s service.",
 		"darts-o-cam detects the darts with cheap cameras at the board and enters them into the running game.",
-		"X01, Around the Clock and Cricket, legs and sets, knockout and round-robin tournaments, friends, guests, bots to practise against and statistics.",
+		"X01, Around the Clock, Cricket and segment training, legs and sets, knockout and round-robin tournaments, friends, guests, bots to practise against and statistics.",
 	}[i%4]
 }
 
@@ -476,7 +476,7 @@ func (textsEN) TurnLimit() string   { return "Time per turn" }
 func (textsEN) NoTurnLimit() string { return "No limit" }
 func (textsEN) QuickMatch() string  { return "Quick match" }
 func (textsEN) QuickMatchHint() string {
-	return "Plays against someone of about your strength: you join a game that waits, or wait for an opponent yourself. The longer the search takes, the bigger the difference may be. X01 501 with double out, Around the Clock or standard Cricket, one leg, a minute per turn."
+	return "Plays against someone of about your strength: you join a game that waits, or wait for an opponent yourself. The longer the search takes, the bigger the difference may be. X01 501 with double out, Around the Clock with the bull at the end, segment training (all fields, 20 hits) or standard Cricket, one leg, a minute per turn."
 }
 func (textsEN) FindOpponent() string { return "Find an opponent" }
 func (textsEN) QuickMatchWaiting() string {
@@ -502,7 +502,7 @@ func (textsEN) RoundLimit() string {
 	return "Rounds per leg, at most"
 }
 func (textsEN) RoundLimitHint() string {
-	return "After the last round the player ahead wins the leg: in X01 the lowest rest, in Around the Clock the furthest target, in Cricket the most points (in Cut-Throat the fewest), then the most marks. Of players who are level, the one who threw later in the round wins. Free throw ends there."
+	return "After the last round the player ahead wins the leg: in X01 the lowest rest, in Around the Clock the furthest target, in segment training the most hits, in Cricket the most points (in Cut-Throat the fewest), then the most marks. Of players who are level, the one who threw later in the round wins. Free throw ends there."
 }
 func (textsEN) MaxRounds(n int) string {
 	return "At most " + strconv.Itoa(n) + " rounds"
@@ -795,3 +795,17 @@ func (textsEN) ErrAlreadyFriends() string {
 }
 func (textsEN) ErrFriendSelf() string        { return "You can't add yourself as a friend." }
 func (textsEN) ErrMatchNotStartable() string { return "This game can't be started right now." }
+
+func (textsEN) SegmentTraining() string { return "Segment training" }
+
+func (textsEN) SegmentTrainingDescription() string {
+	return "Each round, everyone aims at the same randomly chosen field. Only the exact field counts. First to the chosen number of hits wins the leg."
+}
+
+func (textsEN) Inner() string { return "Inner" }
+
+func (textsEN) Outer() string { return "Outer" }
+
+func (textsEN) TargetFields() string { return "Target fields · choose at least one" }
+
+func (textsEN) HitsToWin() string { return "Hits to win a leg" }

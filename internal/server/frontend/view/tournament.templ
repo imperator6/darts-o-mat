@@ -69,7 +69,7 @@ templ TournamentBody(v service.TournamentView, failed Alert) {
 }
 
 templ tournamentBadge(v service.TournamentView) {
-	switch  {
+	switch {
 		case v.Tournament.Aborted():
 			@statusBadge(T(ctx).StatusAborted(), "bg-white/10 text-white/50")
 		case !v.Started:
@@ -138,7 +138,7 @@ templ leftTag(v service.TournamentView, playerID int64) {
 // matchAction starts the game of a match or links to it; a match decided without a game
 // (walkover) says so.
 templ matchAction(v service.TournamentView, m tournament.Match) {
-	switch  {
+	switch {
 		case v.MayStart(m):
 			<form method="post" action={ templ.URL(tournamentURL(v.Tournament.ID, "/matches/"+strconv.Itoa(m.Index))) } class="mt-1">
 				<button type="submit" class={ btnPrimary, btnSmall, "w-full" }>{ T(ctx).StartGame() }</button>
@@ -232,7 +232,7 @@ templ tournamentStats(v service.TournamentView) {
 							case game.ModeCricket:
 								<th class="py-2 text-right font-semibold">{ T(ctx).MPR() }</th>
 							default:
-								<th class="py-2 text-right font-semibold">{ T(ctx).Hits() }</th>
+								<th class="py-2 text-right font-semibold">{ T(ctx).HitRate() }</th>
 						}
 						<th class="py-2 text-right font-semibold">{ T(ctx).BestLeg() }</th>
 					</tr>
@@ -252,36 +252,31 @@ templ tournamentStatsRow(v service.TournamentView, s stats.Summary) {
 	<tr>
 		<td class="py-2">{ displayName(ctx, s.Player) }</td>
 		switch v.Tournament.Settings.Mode {
-		case game.ModeX01:
-			<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.X01.Games) }</td>
-			<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.X01.Wins) }</td>
-			<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.X01.Legs) }</td>
-			if v.Tournament.Settings.Sets > 1 {
-				<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.X01.Sets) }</td>
-			}
-			<td class="py-2 text-right tabular-nums">{ orDash(s.X01.Darts > 0, T(ctx).Decimal(s.X01.Average)) }</td>
-			<td class="py-2 text-right tabular-nums">{ orDash(s.X01.Darts > 0, strconv.FormatUint(s.X01.HighestTurn, 10)) }</td>
-			<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.X01.Turns.Of180()) }</td>
-			<td class="py-2 text-right tabular-nums">{ orDash(s.X01.HighestCheckout > 0, strconv.FormatUint(s.X01.HighestCheckout, 10)) }</td>
-			<td class="py-2 text-right tabular-nums">{ orDash(s.X01.BestLeg > 0, strconv.Itoa(s.X01.BestLeg)) }</td>
-		case game.ModeCricket:
-			<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.Cricket.Games) }</td>
-			<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.Cricket.Wins) }</td>
-			<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.Cricket.Legs) }</td>
-			if v.Tournament.Settings.Sets > 1 {
-				<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.Cricket.Sets) }</td>
-			}
-			<td class="py-2 text-right tabular-nums">{ orDash(s.Cricket.Darts > 0, T(ctx).Decimal(s.Cricket.MPR)) }</td>
-			<td class="py-2 text-right tabular-nums">{ orDash(s.Cricket.BestLeg > 0, strconv.Itoa(s.Cricket.BestLeg)) }</td>
-		default:
-			<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.AroundTheClock.Games) }</td>
-			<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.AroundTheClock.Wins) }</td>
-			<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.AroundTheClock.Legs) }</td>
-			if v.Tournament.Settings.Sets > 1 {
-				<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.AroundTheClock.Sets) }</td>
-			}
-			<td class="py-2 text-right tabular-nums">{ orDash(s.AroundTheClock.Darts > 0, T(ctx).Percent(s.AroundTheClock.HitRate)) }</td>
-			<td class="py-2 text-right tabular-nums">{ orDash(s.AroundTheClock.BestLeg > 0, strconv.Itoa(s.AroundTheClock.BestLeg)) }</td>
+			case game.ModeX01:
+				<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.X01.Games) }</td>
+				<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.X01.Wins) }</td>
+				<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.X01.Legs) }</td>
+				if v.Tournament.Settings.Sets > 1 {
+					<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.X01.Sets) }</td>
+				}
+				<td class="py-2 text-right tabular-nums">{ orDash(s.X01.Darts > 0, T(ctx).Decimal(s.X01.Average)) }</td>
+				<td class="py-2 text-right tabular-nums">{ orDash(s.X01.Darts > 0, strconv.FormatUint(s.X01.HighestTurn, 10)) }</td>
+				<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.X01.Turns.Of180()) }</td>
+				<td class="py-2 text-right tabular-nums">{ orDash(s.X01.HighestCheckout > 0, strconv.FormatUint(s.X01.HighestCheckout, 10)) }</td>
+				<td class="py-2 text-right tabular-nums">{ orDash(s.X01.BestLeg > 0, strconv.Itoa(s.X01.BestLeg)) }</td>
+			case game.ModeCricket:
+				<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.Cricket.Games) }</td>
+				<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.Cricket.Wins) }</td>
+				<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.Cricket.Legs) }</td>
+				if v.Tournament.Settings.Sets > 1 {
+					<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.Cricket.Sets) }</td>
+				}
+				<td class="py-2 text-right tabular-nums">{ orDash(s.Cricket.Darts > 0, T(ctx).Decimal(s.Cricket.MPR)) }</td>
+				<td class="py-2 text-right tabular-nums">{ orDash(s.Cricket.BestLeg > 0, strconv.Itoa(s.Cricket.BestLeg)) }</td>
+			case game.ModeAroundTheClock:
+				@targetTournamentStats(s.AroundTheClock, v.Tournament.Settings.Sets > 1)
+			case game.ModeSegmentTraining:
+				@targetTournamentStats(s.SegmentTraining, v.Tournament.Settings.Sets > 1)
 		}
 	</tr>
 }
@@ -301,4 +296,15 @@ templ tournamentList(views []service.TournamentView) {
 			</li>
 		}
 	</ul>
+}
+
+templ targetTournamentStats(s stats.TargetStats, sets bool) {
+	<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.Games) }</td>
+	<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.Wins) }</td>
+	<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.Legs) }</td>
+	if sets {
+		<td class="py-2 text-right tabular-nums">{ strconv.Itoa(s.Sets) }</td>
+	}
+	<td class="py-2 text-right tabular-nums">{ orDash(s.Darts > 0, T(ctx).Percent(s.HitRate)) }</td>
+	<td class="py-2 text-right tabular-nums">{ orDash(s.BestLeg > 0, strconv.Itoa(s.BestLeg)) }</td>
 }

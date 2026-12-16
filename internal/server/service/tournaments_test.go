@@ -9,6 +9,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/server/domain/account"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/stats"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
@@ -329,5 +330,59 @@ func TestSubscribeTournament(t *testing.T) {
 	}
 	if !pending() {
 		t.Error("no notification after a dart of one of its games")
+	}
+}
+
+func TestSegmentTrainingTournament(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := newService(t)
+	anna := register(t, s, "anna")
+	ids := []int64{anna.PlayerID}
+	for _, name := range []string{"B", "C"} {
+		guest, err := s.CreateGuest(ctx, anna, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, guest.ID)
+	}
+	competition := quickTournament(tournament.Knockout, ids...)
+	competition.Settings = game.Settings{Mode: game.ModeSegmentTraining, Rules: &segmenttraining.Settings{Outer: true, Hits: 5}}
+	tv, err := createTournament(ctx, s, anna, competition, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The first seed has a bye. In both matches the players hit every target,
+	// so the starter wins on the second dart of their second turn.
+	for _, index := range []int{1, 2} {
+		v, err := s.StartMatch(ctx, anna, tv.Tournament.ID, index)
+		if err != nil {
+			t.Fatal(err)
+		}
+		starter := *v.Common().CurrentPlayerID
+		for range 8 {
+			aim, ok := v.Game.Aim(v.State)
+			if !ok || aim.Segment != dartboard.Outer {
+				t.Fatalf("expected outer single, got %+v", aim)
+			}
+			v, err = s.AddDart(ctx, anna, v.Game.ID, aim)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if winner := v.Common().WinnerID; winner == nil || *winner != starter {
+			t.Fatalf("winner = %v, want starter %d", winner, starter)
+		}
+	}
+	tv, err = s.Tournament(ctx, anna, tv.Tournament.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hits := 0
+	for _, summary := range tv.Stats {
+		hits += summary.SegmentTraining.Hits
+	}
+	if !tv.State.Over || hits != 16 {
+		t.Errorf("over = %v, hits = %d, want true and 16", tv.State.Over, hits)
 	}
 }

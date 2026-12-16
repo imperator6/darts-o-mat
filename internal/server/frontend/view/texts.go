@@ -353,6 +353,12 @@ type Texts interface {
 	NoBoard() string
 	X01Description() string
 	AroundTheClockDescription() string
+	SegmentTraining() string
+	SegmentTrainingDescription() string
+	Inner() string
+	Outer() string
+	TargetFields() string
+	HitsToWin() string
 	CricketDescription() string
 	FreeThrowDescription() string
 	CricketVariant() string

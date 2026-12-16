@@ -9,7 +9,6 @@ Open tasks of the [server](../../cmd/darts-o-mat/README.md). Tasks of the whole 
 ## Game modes
 
 - Free throw: a choice between the heatmap and dots (each dart as a small dot) on the board, to see exactly where darts went (noted 2026-12-07; left for a PR of its own to keep the mode's PR small).
-- Game mode segment training (planned 2026-10-14, why `dartboard.Segment` knows the inner and outer single field): e.g. hit a given segment as often as possible. A new mode follows [AGENTS.md → game state](AGENTS.md#game-state). It may merge with the mode free throw (a segment to aim at, still no winner).
 - Around the clock where only doubles or only triples count (wished 2026-10-24): a setting of the mode (migration for both databases), the hit rule, the start form, a hint on the keypad; roughly 80–120 lines. Its results are another [discipline](AGENTS.md#statistics) (its entry in `game/modes.go` and its name in `view.disciplineName`).
 
 ## Games

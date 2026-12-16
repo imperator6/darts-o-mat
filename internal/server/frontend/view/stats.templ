@@ -26,7 +26,7 @@ templ Stats(user string, summaries []stats.Summary, filter stats.Filter) {
 						}
 					</h2>
 					// A game without a winner has no finished games and no figures, only its heatmap.
-					if !filter.Mode.NoWinner() && !(showMode(filter.Mode, game.ModeX01) && s.X01.Any()) && !(showMode(filter.Mode, game.ModeAroundTheClock) && s.AroundTheClock.Any()) && !(showMode(filter.Mode, game.ModeCricket) && s.Cricket.Any()) {
+					if !filter.Mode.NoWinner() && !(showMode(filter.Mode, game.ModeX01) && s.X01.Any()) && !(showMode(filter.Mode, game.ModeAroundTheClock) && s.AroundTheClock.Any()) && !(showMode(filter.Mode, game.ModeSegmentTraining) && s.SegmentTraining.Any()) && !(showMode(filter.Mode, game.ModeCricket) && s.Cricket.Any()) {
 						<p class="text-white/50">{ T(ctx).NoFinishedGames() }</p>
 					}
 					<div class="grid gap-6 md:grid-cols-2">
@@ -59,30 +59,10 @@ templ Stats(user string, summaries []stats.Summary, filter stats.Filter) {
 							</div>
 						}
 						if showMode(filter.Mode, game.ModeAroundTheClock) && s.AroundTheClock.Any() {
-							<div>
-								<h3 class={ labelClass }>{ T(ctx).AroundTheClock() }</h3>
-								<div class="mb-3 grid grid-cols-3 gap-2">
-									@statTile(T(ctx).Percent(s.AroundTheClock.HitRate), T(ctx).Hits())
-									@statTile(strconv.Itoa(s.AroundTheClock.Games), T(ctx).Games())
-									@statTile(orDash(s.AroundTheClock.BestLeg > 0, strconv.Itoa(s.AroundTheClock.BestLeg)), T(ctx).BestLeg())
-								</div>
-								<dl class="divide-y divide-white/5 text-sm">
-									@statRow(T(ctx).GamesWinsLegs(), strconv.Itoa(s.AroundTheClock.Games)+" / "+strconv.Itoa(s.AroundTheClock.Wins)+" / "+strconv.Itoa(s.AroundTheClock.Legs))
-									if s.AroundTheClock.Sets > 0 {
-										@statRow(T(ctx).SetsWonLabel(), strconv.Itoa(s.AroundTheClock.Sets))
-									}
-									if s.AroundTheClock.Tournaments > 0 {
-										@statRow(T(ctx).TournamentsWon(), strconv.Itoa(s.AroundTheClock.Tournaments)+" / "+strconv.Itoa(s.AroundTheClock.TournamentWins))
-									}
-									@statRow(T(ctx).DartsHits(), strconv.Itoa(s.AroundTheClock.Darts)+" / "+strconv.Itoa(s.AroundTheClock.Hits))
-									@statRow(T(ctx).BestLeg(), orDash(s.AroundTheClock.BestLeg > 0, T(ctx).NDarts(s.AroundTheClock.BestLeg)))
-									@statRow(T(ctx).AvgLegTime(), orDash(s.AroundTheClock.AvgLeg > 0, clock(s.AroundTheClock.AvgLeg)))
-									@statRow(T(ctx).AvgGameTime(), orDash(s.AroundTheClock.AvgGame > 0, clock(s.AroundTheClock.AvgGame)))
-									if filter.Opponents == stats.AgainstPeople {
-										@statRow(T(ctx).LeftEarly(), strconv.Itoa(s.AroundTheClock.GamesLeft)+" / "+strconv.Itoa(s.AroundTheClock.TournamentsLeft))
-									}
-								</dl>
-							</div>
+							@targetStats(T(ctx).AroundTheClock(), s.AroundTheClock, filter)
+						}
+						if showMode(filter.Mode, game.ModeSegmentTraining) && s.SegmentTraining.Any() {
+							@targetStats(T(ctx).SegmentTraining(), s.SegmentTraining, filter)
 						}
 						if showMode(filter.Mode, game.ModeCricket) && s.Cricket.Any() {
 							<div>
@@ -173,6 +153,7 @@ templ modeFilter(f stats.Filter) {
 		@statsFilterLink(statsURL(stats.Filter{Opponents: f.Opponents}), f.Mode == "", T(ctx).AllModes())
 		@statsFilterLink(statsURL(stats.Filter{Mode: game.ModeX01, Opponents: f.Opponents}), f.Mode == game.ModeX01, "X01")
 		@statsFilterLink(statsURL(stats.Filter{Mode: game.ModeAroundTheClock, Opponents: f.Opponents}), f.Mode == game.ModeAroundTheClock, T(ctx).AroundTheClock())
+		@statsFilterLink(statsURL(stats.Filter{Mode: game.ModeSegmentTraining, Opponents: f.Opponents}), f.Mode == game.ModeSegmentTraining, T(ctx).SegmentTraining())
 		@statsFilterLink(statsURL(stats.Filter{Mode: game.ModeCricket, Opponents: f.Opponents}), f.Mode == game.ModeCricket, T(ctx).Cricket())
 		@statsFilterLink(statsURL(stats.Filter{Mode: game.ModeFreeThrow, Opponents: f.Opponents}), f.Mode == game.ModeFreeThrow, T(ctx).FreeThrow())
 	</nav>
@@ -213,4 +194,31 @@ templ statsFilterLink(url string, selected bool, label string) {
 			aria-current="true"
 		}
 	>{ label }</a>
+}
+
+templ targetStats(name string, s stats.TargetStats, filter stats.Filter) {
+	<div>
+		<h3 class={ labelClass }>{ name }</h3>
+		<div class="mb-3 grid grid-cols-3 gap-2">
+			@statTile(T(ctx).Percent(s.HitRate), T(ctx).HitRate())
+			@statTile(strconv.Itoa(s.Games), T(ctx).Games())
+			@statTile(orDash(s.BestLeg > 0, strconv.Itoa(s.BestLeg)), T(ctx).BestLeg())
+		</div>
+		<dl class="divide-y divide-white/5 text-sm">
+			@statRow(T(ctx).GamesWinsLegs(), strconv.Itoa(s.Games)+" / "+strconv.Itoa(s.Wins)+" / "+strconv.Itoa(s.Legs))
+			if s.Sets > 0 {
+				@statRow(T(ctx).SetsWonLabel(), strconv.Itoa(s.Sets))
+			}
+			if s.Tournaments > 0 {
+				@statRow(T(ctx).TournamentsWon(), strconv.Itoa(s.Tournaments)+" / "+strconv.Itoa(s.TournamentWins))
+			}
+			@statRow(T(ctx).DartsHits(), strconv.Itoa(s.Darts)+" / "+strconv.Itoa(s.Hits))
+			@statRow(T(ctx).BestLeg(), orDash(s.BestLeg > 0, T(ctx).NDarts(s.BestLeg)))
+			@statRow(T(ctx).AvgLegTime(), orDash(s.AvgLeg > 0, clock(s.AvgLeg)))
+			@statRow(T(ctx).AvgGameTime(), orDash(s.AvgGame > 0, clock(s.AvgGame)))
+			if filter.Opponents == stats.AgainstPeople {
+				@statRow(T(ctx).LeftEarly(), strconv.Itoa(s.GamesLeft)+" / "+strconv.Itoa(s.TournamentsLeft))
+			}
+		</dl>
+	</div>
 }

@@ -30,7 +30,7 @@ func TestNewSettings(t *testing.T) {
 		}
 		return got
 	}
-	for _, mode := range []game.Mode{game.ModeX01, game.ModeAroundTheClock, game.ModeCricket} {
+	for _, mode := range []game.Mode{game.ModeX01, game.ModeAroundTheClock, game.ModeCricket, game.ModeSegmentTraining} {
 		if got := settingsOf(anna, mode); !reflect.DeepEqual(got, DefaultSettings(mode)) {
 			t.Errorf("%s before the first game = %+v, want the defaults", mode, got)
 		}

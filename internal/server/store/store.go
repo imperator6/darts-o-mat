@@ -46,6 +46,7 @@ type database struct {
 	AroundTheClock    ant.Table[aroundTheClockRow]
 	Cricket           ant.Table[cricketRow]
 	FreeThrow         ant.Table[freeThrowRow]
+	SegmentTraining   ant.Table[segmentTrainingRow]
 }
 
 // These field pointers identify columns in typed queries. They never hold row data.
@@ -74,6 +75,7 @@ var (
 	aroundTheClockCols   = ant.Fields[aroundTheClockRow]()
 	cricketCols          = ant.Fields[cricketRow]()
 	freeThrowCols        = ant.Fields[freeThrowRow]()
+	segmentTrainingCols  = ant.Fields[segmentTrainingRow]()
 )
 
 // The service works with values. Each reads untracked rows without allocating a pointer per row.

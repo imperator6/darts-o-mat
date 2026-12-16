@@ -3,6 +3,7 @@ package view
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
@@ -417,7 +419,7 @@ func TestBoardTargetsOfCricket(t *testing.T) {
 	}
 	v := service.GameView{State: st}
 
-	want := []uint8{19, 18, 17, 16, 15, dartboard.BullNumber}
+	want := []boardGoal{{Number: 19}, {Number: 18}, {Number: 17}, {Number: 16}, {Number: 15}, {Number: dartboard.BullNumber}}
 	if got := boardTargetsOf(v, progressOf(v)); !slices.Equal(got, want) {
 		t.Errorf("targets = %v, want %v", got, want)
 	}
@@ -516,6 +518,55 @@ func TestRoundLabel(t *testing.T) {
 	} {
 		if got := roundLabel(en, tt.round, tt.limit); got != tt.want {
 			t.Errorf("round %d of %d: %q, want %q", tt.round, tt.limit, got, tt.want)
+		}
+	}
+}
+
+func TestSegmentTrainingTarget(t *testing.T) {
+	t.Parallel()
+	for _, segment := range []dartboard.Segment{dartboard.Inner, dartboard.Outer, dartboard.Double, dartboard.Triple} {
+		target := segmenttraining.Target{Number: 20, Segment: segment}
+		id := int64(1)
+		st := segmenttraining.State{State: turn.State{CurrentPlayerID: &id}, Players: []segmenttraining.PlayerState{{PlayerID: id, Target: target, Hits: 2}}}
+		v := service.GameView{Game: game.Game{Settings: service.DefaultSettings(game.ModeSegmentTraining)}, State: st}
+		goals := boardTargetsOf(v, progressOf(v))
+		if len(goals) != 1 || goals[0] != boardGoal(target) {
+			t.Fatalf("targets = %v, want %v", goals, target)
+		}
+		for _, field := range boardFields {
+			if (targetPath(goals[0]) == field.Path) != (field.Number == 20 && field.Segment == segment) {
+				t.Errorf("%v: wrong highlight for %v", segment, field)
+			}
+		}
+		lines := playerLines(textsEN{}, v, progressOf(v))
+		if len(lines) != 1 || lines[0].Stat != "2/20" || lines[0].Caption != segmentName(textsEN{}, segment) {
+			t.Errorf("player lines = %+v", lines)
+		}
+		var b strings.Builder
+		if err := dartInput(v, "/darts").Render(context.Background(), &b); err != nil {
+			t.Fatal(err)
+		}
+		for _, input := range []string{`type="hidden" name="segment" value="` + segment.String() + `"`, `type="hidden" name="number" value="` + strconv.Itoa(int(target.Number)) + `"`} {
+			if !strings.Contains(b.String(), input) {
+				t.Errorf("missing quick hit input %s", input)
+			}
+		}
+	}
+}
+
+func TestSegmentTrainingTitle(t *testing.T) {
+	t.Parallel()
+	v := service.GameView{Game: game.Game{Settings: service.DefaultSettings(game.ModeSegmentTraining)}}
+	for _, p := range []*progress{nil, {}} {
+		var b strings.Builder
+		if err := gameTitle(v, p, false, false).Render(context.Background(), &b); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(b.String(), ">Segment training</h1>") {
+			t.Error("expected just the mode name in the heading")
+		}
+		if strings.Contains(b.String(), "20 Hits · Inner, Outer, Double, Triple") != (p == nil) {
+			t.Error("expected training details only in the lobby")
 		}
 	}
 }

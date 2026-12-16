@@ -22,6 +22,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
@@ -131,10 +132,22 @@ func modeGoal(t Texts, g game.Settings) string {
 }
 
 func modeLabel(t Texts, g game.Settings) string {
-	if goal := modeGoal(t, g); goal != "" {
-		return modeName(t, g) + " · " + goal
+	label := modeName(t, g)
+	if rules, ok := g.Rules.(*segmenttraining.Settings); ok {
+		label += " · " + trainingDetails(t, rules)
 	}
-	return modeName(t, g)
+	if goal := modeGoal(t, g); goal != "" {
+		label += " · " + goal
+	}
+	return label
+}
+
+func trainingDetails(t Texts, rules *segmenttraining.Settings) string {
+	var fields []string
+	for _, segment := range rules.Segments() {
+		fields = append(fields, segmentName(t, segment))
+	}
+	return fmt.Sprintf("%d %s · %s", rules.Hits, t.Hits(), strings.Join(fields, ", "))
 }
 
 func plural(n int, one, many string) string {
@@ -171,6 +184,8 @@ func modeName(t Texts, g game.Settings) string {
 	case game.ModeX01:
 		r := g.Rules.(*x01.Settings)
 		return fmt.Sprintf("%d %s", r.StartScore, outModeLabel(r.OutMode))
+	case game.ModeSegmentTraining:
+		return t.SegmentTraining()
 	case game.ModeAroundTheClock:
 		r := g.Rules.(*aroundtheclock.Settings)
 		label := t.AroundTheClock()
@@ -197,14 +212,40 @@ func modeName(t Texts, g game.Settings) string {
 	return string(g.Mode)
 }
 
-// currentTarget returns the target of the current player in Around the Clock, 0 otherwise.
-func currentTarget(v service.GameView) uint8 {
-	st, ok := v.State.(aroundtheclock.State)
-	if !ok || st.CurrentPlayerID == nil {
-		return 0
+func segmentName(t Texts, segment dartboard.Segment) string {
+	switch segment {
+	case dartboard.Inner:
+		return t.Inner()
+	case dartboard.Outer:
+		return t.Outer()
+	case dartboard.Double:
+		return t.Double()
+	case dartboard.Triple:
+		return t.Triple()
 	}
-	p, _ := st.Player(*st.CurrentPlayerID)
-	return p.Target
+	return ""
+}
+
+// A boardGoal with no segment covers the whole number.
+type boardGoal struct {
+	Number  uint8
+	Segment dartboard.Segment
+}
+
+func currentTarget(v service.GameView) boardGoal {
+	switch st := v.State.(type) {
+	case aroundtheclock.State:
+		if st.CurrentPlayerID != nil {
+			p, _ := st.Player(*st.CurrentPlayerID)
+			return boardGoal{Number: p.Target}
+		}
+	case segmenttraining.State:
+		if st.CurrentPlayerID != nil && !st.BullingOff {
+			p, _ := st.Player(*st.CurrentPlayerID)
+			return boardGoal(p.Target)
+		}
+	}
+	return boardGoal{}
 }
 
 func gameURL(id int64, suffix string) string {
@@ -250,6 +291,13 @@ func playerLines(t Texts, v service.GameView, p progress) []playerLine {
 	case aroundtheclock.State:
 		for _, ps := range st.Players {
 			lines = append(lines, playerLine{ps.PlayerID, ps.Sets, ps.SetLegs, targetLabel(t, ps.Target), t.Target(), orDash(ps.Stats.Darts > 0, t.Percent(ps.Stats.HitRate)), t.HitRate(), ps.Left})
+		}
+	case segmenttraining.State:
+		goal := v.Game.Rules.(*segmenttraining.Settings).Hits
+		for _, ps := range st.Players {
+			value := orDash(ps.Target.Number != 0, strconv.Itoa(int(ps.Target.Number)))
+			caption := segmentName(t, ps.Target.Segment)
+			lines = append(lines, playerLine{ps.PlayerID, ps.Sets, ps.SetLegs, value, caption, fmt.Sprintf("%d/%d", ps.Hits, goal), t.Hits(), ps.Left})
 		}
 	case cricket.State:
 		for _, ps := range st.Players {
@@ -337,7 +385,7 @@ func sum(ns []int) int {
 }
 
 // dartClass marks a dart for coloring: "miss" for misses, "hit" for darts that hit the
-// target in around the clock or scored a mark in cricket, empty otherwise.
+// target in around the clock or segment training, or scored a mark in cricket, empty otherwise.
 func dartClass(v service.GameView, d throw.Dart) string {
 	switch {
 	case d.Segment == dartboard.Miss:
@@ -346,6 +394,13 @@ func dartClass(v service.GameView, d throw.Dart) string {
 		return "hit"
 	}
 	return ""
+}
+
+func gameDartLabel(t Texts, v service.GameView, d throw.Dart) string {
+	if v.Game.Mode == game.ModeSegmentTraining && (d.Segment == dartboard.Inner || d.Segment == dartboard.Outer) {
+		return segmentName(t, d.Segment) + " " + strconv.Itoa(int(d.Number))
+	}
+	return dartLabel(t, d)
 }
 
 // dartLabel is how a dart is shown: 20, D20, T20, Bull, Bullseye, M7 (a miss beside the
@@ -424,20 +479,19 @@ func latestTurnEvent(v service.GameView) string {
 	return ""
 }
 
-// hitTarget reports whether a dart hit the player's target in around the clock, or scored a
-// mark in cricket.
+// hitTarget reports whether a dart hit the player's target or scored a mark in cricket.
 func hitTarget(v service.GameView, d throw.Dart) bool {
 	hit, _ := targetResult(v, d)
 	return hit
 }
 
 // targetState is the state of a mode in which every dart hits or misses: around the clock
-// (the player's target) and cricket (a mark that counted).
+// and segment training (the player's target) and cricket (a mark that counted).
 type targetState interface {
 	Hit(dartID int64) (hit, ok bool)
 }
 
-// targetResult reports for around the clock whether a dart hit the player's target, and
+// targetResult reports for around the clock and segment training whether a dart hit the player's target, and
 // for cricket whether it scored a mark; counted is false in other modes and for darts
 // outside the turns (bull-off).
 func targetResult(v service.GameView, d throw.Dart) (hit, counted bool) {
@@ -482,9 +536,9 @@ func soundKind(v service.GameView) string {
 		return "takeout"
 	case c.GameOver || c.LegWinner != nil:
 		return "win"
-	case last.Segment == dartboard.Miss || counted && !hit: // in around the clock, every dart off the target misses
+	case last.Segment == dartboard.Miss || counted && !hit:
 		return "miss"
-	case hit && v.Game.Mode == game.ModeAroundTheClock: // in cricket a scoring dart keeps its own sound
+	case hit && (v.Game.Mode == game.ModeAroundTheClock || v.Game.Mode == game.ModeSegmentTraining): // in cricket a scoring dart keeps its own sound
 		return "hit"
 	case last.Segment.IsBull():
 		return "bull"
@@ -903,7 +957,7 @@ func playerAccent(v service.GameView, id int64) accent {
 // lastTurn is a player's last finished turn, shown in their tile.
 type lastTurn struct {
 	Darts  []throw.Dart
-	Value  string // what it scored, in X01 the points or "Bust", in Around the Clock the hits; empty in free throw
+	Value  string // what it scored, in X01 the points or "Bust", in target games the hits; empty in free throw
 	Bust   bool
 	Strong bool // 100 points or more
 	Max    bool // 180
@@ -924,6 +978,13 @@ func lastTurnOf(t Texts, v service.GameView, playerID int64) (lastTurn, bool) {
 			return r, true
 		}
 	case aroundtheclock.State:
+		for _, tr := range slices.Backward(st.Turns) {
+			if tr.PlayerID != playerID || !tr.Complete {
+				continue
+			}
+			return lastTurn{Darts: tr.Darts, Value: strconv.Itoa(countTrue(tr.Hits))}, true
+		}
+	case segmenttraining.State:
 		for _, tr := range slices.Backward(st.Turns) {
 			if tr.PlayerID != playerID || !tr.Complete {
 				continue
@@ -996,7 +1057,7 @@ func lobbyPlayers(ctx context.Context, l service.OpenLobby) string {
 		form := t.NewPlayer()
 		if f, ok := l.Forms[p.ID]; ok {
 			switch l.Settings.Mode {
-			case game.ModeAroundTheClock:
+			case game.ModeAroundTheClock, game.ModeSegmentTraining:
 				form = t.FormHitRate(t.Percent(f))
 			case game.ModeCricket:
 				form = t.FormMPR(t.Decimal(f))
@@ -1088,6 +1149,8 @@ func cricketNumbersName(t Texts, fromTen bool) string {
 // filterOption is one choice of a select of the lobby filter.
 type filterOption struct{ Value, Label string }
 
+var hitOptions = []filterOption{{"5", "5"}, {"10", "10"}, {"15", "15"}, {"20", "20"}, {"30", "30"}, {"50", "50"}, {"75", "75"}, {"100", "100"}}
+
 // yesNoOptions are the choices of a service.Choice besides "any".
 func yesNoOptions(t Texts) []filterOption {
 	return []filterOption{{string(service.Yes), t.FilterYes()}, {string(service.No), t.FilterNo()}}
@@ -1109,12 +1172,12 @@ func showMode(selected, m game.Mode) bool {
 }
 
 // botStrength is about what a bot with the spread plays in the mode, the way the
-// statistics count it: the average in X01, the hit rate in around the clock, the MPR in
-// cricket (bot.Strength).
+// statistics count it: the average in X01, the hit rate in around the clock and segment training,
+// the MPR in cricket (bot.Strength).
 func botStrength(t Texts, mode game.Mode, spreadUM int) string {
 	strength := bot.Strength(mode, spreadUM)
 	switch mode {
-	case game.ModeAroundTheClock:
+	case game.ModeAroundTheClock, game.ModeSegmentTraining:
 		return t.BotHitRate(strength)
 	case game.ModeCricket:
 		return t.BotMPR(strength)
