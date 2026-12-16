@@ -4,13 +4,13 @@
 package segmenttraining
 
 import (
-	"cmp"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"hash/fnv"
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/targets"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
 )
@@ -69,27 +69,7 @@ func (s Settings) Validate() error {
 	return nil
 }
 
-// Target is the field drawn for a round: never a bull, a segment type that is enabled and
-// a number from 1 to 20. NoSegment means the entire number is the target.
-type Target struct {
-	Number  uint8             `json:"number"`
-	Segment dartboard.Segment `json:"segment"`
-}
-
-// Hit reports whether the dart hit the target.
-func (t Target) Hit(d throw.Dart) bool {
-	if d.Number != t.Number {
-		return false
-	}
-	switch t.Segment {
-	case dartboard.NoSegment:
-		return d.Segment.IsSingle() || d.Segment == dartboard.Double || d.Segment == dartboard.Triple
-	case dartboard.Single:
-		return d.Segment.IsSingle()
-	default:
-		return d.Segment == t.Segment
-	}
-}
+type Target = targets.Target
 
 // drawTarget draws the shared target deterministically from the game and round so
 // that replaying the same log gives the same target every time.
@@ -118,39 +98,19 @@ type PlayerState struct {
 	Stats Stats `json:"stats"`
 }
 
-// Stats of a player in one game, over all legs.
-type Stats struct {
-	Darts   int     `json:"darts"`
-	Hits    int     `json:"hits"`
-	HitRate float64 `json:"hit_rate"`
-}
+type Stats = targets.Stats
 
 type State struct {
 	turn.State
 	Players []PlayerState `json:"players"`
 	// Turns lists every turn in the order they were thrown; the last one may still be in progress.
-	Turns []Turn `json:"turns"`
-	// hits is whether each dart of the turns hit the target, by the dart's ID (see Hit).
-	hits map[int64]bool
+	Turns            []Turn `json:"turns"`
+	targets.HitIndex `json:"-"`
 }
 
-// Hit reports whether the dart with the ID hit the target of its turn; ok is false for a
-// dart that isn't part of a turn (bulling off).
-func (s State) Hit(dartID int64) (hit, ok bool) {
-	hit, ok = s.hits[dartID]
-	return hit, ok
-}
-
-// Turn is one player's turn of up to three darts.
 type Turn struct {
-	PlayerID int64        `json:"player_id"`
-	Set      int          `json:"set"`
-	Leg      int          `json:"leg"` // in the set
-	Round    int          `json:"round"`
-	Darts    []throw.Dart `json:"darts"`
-	Hits     []bool       `json:"hits"` // per dart: whether it hit the target
-	Target   Target       `json:"target"`
-	Complete bool         `json:"complete"`
+	targets.Visit
+	Target Target `json:"target"`
 }
 
 // Play replays the darts of a game and returns the resulting state.
@@ -174,72 +134,25 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 		return State{}, err
 	}
 	segments := s.Segments()
-	st := State{Turns: []Turn{}, hits: map[int64]bool{}}
-	for _, id := range playerIDs {
-		st.Players = append(st.Players, PlayerState{PlayerID: id})
-	}
-
-	t := log.Turn(len(st.Players))
-	t.OnLegStart = func() {
-		for i := range st.Players {
-			st.Players[i].Hits = 0
-		}
-	}
-	t.OnRoundLimit = func() int {
-		return t.Leader(func(a, b int) int { return cmp.Compare(st.Players[b].Hits, st.Players[a].Hits) })
-	}
-	var cur *Turn // the turn being thrown
-
-	err := log.Replay(t, func(i int, d throw.Dart) error {
-		if err := d.Validate(); err != nil {
-			return fmt.Errorf("dart %d: %w", i+1, err)
-		}
-
-		p := &st.Players[t.Player]
-		if t.Dart == 0 {
-			target := drawTarget(segments, log.GameID, t.Set, t.Leg, t.Round)
-			st.Turns = append(st.Turns, Turn{PlayerID: p.PlayerID, Set: t.Set, Leg: t.Leg, Round: t.Round, Target: target})
-			cur = &st.Turns[len(st.Turns)-1]
-		}
-		p.Stats.Darts++
-		hit := cur.Target.Hit(d)
-		cur.Darts, cur.Hits = append(cur.Darts, d), append(cur.Hits, hit)
-		st.hits[d.ID] = hit
-		if hit {
-			p.Hits++
-			p.Stats.Hits++
-			if p.Hits >= s.Hits {
-				t.Finish()
-				return nil
+	rules := targets.Rules{
+		Goal: s.Hits,
+		Target: func(_ int, t *turn.Turn) Target {
+			if t.BullingOff() {
+				return Target{}
 			}
-		}
-		t.Advance()
-		return nil
-	})
+			return drawTarget(segments, log.GameID, t.Set, t.Leg, t.Round)
+		},
+	}
+	result, err := rules.PlayLog(playerIDs, log)
 	if err != nil {
 		return State{}, err
 	}
-
-	// Only the turn still being thrown is open, also after a turn was cut short by a
-	// skip or by its player leaving.
-	for i := range st.Turns {
-		st.Turns[i].Complete = i < len(st.Turns)-1 || !t.Throwing()
+	st := State{State: result.State, HitIndex: result.HitIndex, Turns: make([]Turn, len(result.Turns))}
+	for _, p := range result.Players {
+		st.Players = append(st.Players, PlayerState{PlayerID: p.PlayerID, Record: p.Record, Stats: p.Stats, Target: p.Target, Hits: p.Progress})
 	}
-
-	// Show the same field on every card, even before the first dart of a round.
-	var target Target
-	if !t.BullingOff() {
-		target = drawTarget(segments, log.GameID, t.Set, t.Leg, t.Round)
+	for i, v := range result.Turns {
+		st.Turns[i] = Turn{Visit: v.Visit, Target: v.Target}
 	}
-	for i := range st.Players {
-		p := &st.Players[i]
-		p.Target = target
-		p.Record = t.Records[i]
-		if p.Stats.Darts > 0 {
-			p.Stats.HitRate = float64(p.Stats.Hits) / float64(p.Stats.Darts)
-		}
-	}
-
-	st.State = t.State(playerIDs)
 	return st, nil
 }
