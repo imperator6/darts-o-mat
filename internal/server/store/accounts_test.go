@@ -10,6 +10,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/account"
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
 	"github.com/sj14/darts-o-mat/internal/server/store/storetest"
+	"github.com/skudra-go/ant"
 )
 
 // The unique index keeps an email to one account even when the check before it is skipped,
@@ -24,8 +25,7 @@ func TestEmailIndex(t *testing.T) {
 	t.Cleanup(func() { st.Close() }) // the in-memory database is gone with it, also for -count
 	insert := func(username, email string) error {
 		a := account.Account{Username: username, Email: email, PasswordHash: "x", PlayerID: int64(len(username))}
-		_, err := st.db.NewInsert().Model(&a).Exec(ctx)
-		return err
+		return st.db.Accounts.Insert(ctx, &a)
 	}
 	if err := insert("aaa", ""); err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestKeepLastAdminPostgres(t *testing.T) {
 	}
 
 	// The first transaction takes the role from anna and holds on.
-	tx, err := st.db.BeginTx(ctx, nil)
+	tx, err := ant.Begin(ctx, st.db)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,9 @@ func TestKeepLastAdminPostgres(t *testing.T) {
 	if err := keepAdmin(ctx, tx, anna.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tx.NewUpdate().Model((*account.Account)(nil)).Set("admin = false").Where("id = ?", anna.ID).Exec(ctx); err != nil {
+	if _, err := tx.Accounts.
+		Where(ant.Eq(&accountCols.ID, anna.ID)).
+		Update(ctx, ant.Set(&accountCols.Admin, false)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -131,7 +133,7 @@ func TestCreateSessionDeletesExpired(t *testing.T) {
 		{TokenHash: "expired", AccountID: ben.ID, ExpiresAt: now.Add(-time.Hour)},
 		{TokenHash: "valid", AccountID: ben.ID, ExpiresAt: now.Add(time.Hour)},
 	}
-	if _, err := st.db.NewInsert().Model(&sessions).Exec(ctx); err != nil {
+	if err := st.db.Sessions.Insert(ctx, &sessions[0], &sessions[1]); err != nil {
 		t.Fatal(err)
 	}
 
@@ -139,8 +141,8 @@ func TestCreateSessionDeletesExpired(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var left []string
-	if err := st.db.NewSelect().Model((*account.Session)(nil)).Column("token_hash").Order("token_hash").Scan(ctx, &left); err != nil {
+	left, err := ant.Pluck(ctx, st.db.Sessions.Query().OrderBy(&sessionCols.TokenHash), &sessionCols.TokenHash)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if got, want := strings.Join(left, " "), "new valid"; got != want {
@@ -163,4 +165,41 @@ func createAccount(t *testing.T, st *Store, username string) account.Account {
 func newPostgresDatabase(t *testing.T, name string) *Store {
 	t.Helper()
 	return openPostgres(t, storetest.Postgres(t, name))
+}
+
+// A failed account insert rolls back the player inserted in the same transaction.
+func TestCreateAccountRollback(t *testing.T) {
+	t.Parallel()
+	for _, engine := range []string{"sqlite", "postgres"} {
+		t.Run(engine, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			var st *Store
+			if engine == "postgres" {
+				st = newPostgresDatabase(t, "darts_o_mat_rollback")
+			} else {
+				var err error
+				st, err = NewSQLite(ctx, ":memory:")
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer st.Close()
+			}
+			first := createAccount(t, st, "anna")
+			duplicate := account.Account{ID: first.ID, Username: "ben", PasswordHash: "x"}
+			if err := st.CreateAccount(ctx, &duplicate, &player.Player{Name: "Ben"}); err == nil {
+				t.Fatal("duplicate account ID accepted")
+			}
+			if duplicate.PlayerID == 0 {
+				t.Fatal("failed before inserting the player")
+			}
+			players, err := st.GetPlayers(ctx, []int64{first.PlayerID, duplicate.PlayerID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(players) != 1 || players[0].ID != first.PlayerID {
+				t.Fatalf("players after rollback: %+v", players)
+			}
+		})
+	}
 }

@@ -11,10 +11,10 @@ import (
 
 type Settings struct {
 	// Bull adds the bull as the last target after 20.
-	Bull bool `bun:",notnull" json:"bull"`
+	Bull bool `json:"bull"`
 	// MultiplierSkips lets a double advance two targets and a triple three.
 	// Otherwise every hit in the target segment advances one target.
-	MultiplierSkips bool `bun:",notnull" json:"multiplier_skips"`
+	MultiplierSkips bool `json:"multiplier_skips"`
 }
 
 func (s Settings) Validate() error {

@@ -5,43 +5,30 @@ import (
 	"slices"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 )
 
 func (store *Store) StorePlayer(ctx context.Context, p *player.Player) error {
-	_, err := store.db.NewInsert().Model(p).Exec(ctx)
-	return err
+	return store.db.Players.Insert(ctx, p)
 }
 
 // SetPlayerColor stores a player's accent color, empty for the default.
 func (store *Store) SetPlayerColor(ctx context.Context, playerID int64, color string) error {
-	_, err := store.db.NewUpdate().Model((*player.Player)(nil)).Set("color = ?", color).Where("id = ?", playerID).Exec(ctx)
+	_, err := store.db.Players.Where(ant.Eq(&playerCols.ID, playerID)).Update(ctx, ant.Set(&playerCols.Color, color))
 	return err
 }
 
 // ListPlayers returns the player of an account followed by its guests, without its bots
 // (ListBots).
 func (store *Store) ListPlayers(ctx context.Context, accountID, playerID int64) ([]player.Player, error) {
-	result := []player.Player{}
-	err := store.db.NewSelect().Model(&result).
-		WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
-			return q.Where("id = ?", playerID).WhereOr("guest_of = ?", accountID)
-		}).
-		Where("bot = ?", false).
-		OrderExpr("guest_of IS NOT NULL, id").
-		Scan(ctx)
-	return result, err
+	return ant.Raw[player.Player](store.db, `SELECT * FROM players WHERE (id = ? OR guest_of = ?) AND NOT bot
+		ORDER BY guest_of IS NOT NULL, id`, playerID, accountID).All(ctx)
 }
 
 // ListBots returns the bots of an account, oldest first.
 func (store *Store) ListBots(ctx context.Context, accountID int64) ([]player.Player, error) {
-	result := []player.Player{}
-	err := store.db.NewSelect().Model(&result).
-		Where("guest_of = ?", accountID).
-		Where("bot = ?", true).
-		Order("id").
-		Scan(ctx)
-	return result, err
+	f := playerCols
+	return list(ctx, store.db.Players.Where(ant.Eq(&f.GuestOf, &accountID), ant.Eq(&f.Bot, true)).OrderBy(&f.ID))
 }
 
 // GetPlayers returns the players with the ids, in their order; ids without a player
@@ -51,8 +38,8 @@ func (store *Store) GetPlayers(ctx context.Context, ids []int64) ([]player.Playe
 	if len(ids) == 0 {
 		return result, nil
 	}
-	var found []player.Player
-	if err := store.db.NewSelect().Model(&found).Where("id IN (?)", bun.In(ids)).Scan(ctx); err != nil {
+	found, err := list(ctx, store.db.Players.Where(ant.In(&playerCols.ID, ids...)))
+	if err != nil {
 		return nil, err
 	}
 	for _, id := range ids {
@@ -70,16 +57,10 @@ func (store *Store) PlayerAccounts(ctx context.Context, playerIDs []int64) (map[
 	if len(playerIDs) == 0 {
 		return accounts, nil
 	}
-	var rows []struct {
-		PlayerID  int64
-		AccountID int64
-	}
-	err := store.db.NewSelect().Model((*player.Player)(nil)).
-		ColumnExpr("player.id AS player_id, COALESCE(player.guest_of, account.id) AS account_id").
-		Join("LEFT JOIN accounts AS account ON account.player_id = player.id").
-		Where("player.id IN (?)", bun.In(playerIDs)).
-		Where("COALESCE(player.guest_of, account.id) IS NOT NULL").
-		Scan(ctx, &rows)
+	type owner struct{ PlayerID, AccountID int64 }
+	rows, err := ant.Raw[owner](store.db, `SELECT p.id AS player_id, COALESCE(p.guest_of,a.id) AS account_id
+		FROM players p LEFT JOIN accounts a ON a.player_id=p.id
+		WHERE p.id IN (?) AND COALESCE(p.guest_of,a.id) IS NOT NULL`, playerIDs).All(ctx)
 	if err != nil {
 		return nil, err
 	}

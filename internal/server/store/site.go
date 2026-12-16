@@ -4,18 +4,19 @@ import (
 	"context"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/site"
+	"github.com/skudra-go/ant"
 )
 
 // SiteSettings returns the admin's settings of the server.
 func (store *Store) SiteSettings(ctx context.Context) (site.Settings, error) {
-	var s site.Settings
-	err := store.db.NewSelect().Model(&s).Where("id = 1").Scan(ctx)
-	return s, err
+	return one(store.db.SiteSettings.Find(ctx, int64(1)))
 }
 
 // SetSiteSettings stores the admin's settings of the server.
 func (store *Store) SetSiteSettings(ctx context.Context, s site.Settings) error {
-	s.ID = 1
-	_, err := store.db.NewUpdate().Model(&s).WherePK().Exec(ctx)
+	f := siteSettingsCols
+	_, err := store.db.SiteSettings.
+		Where(ant.Eq(&f.ID, 1)).
+		Update(ctx, ant.Set(&f.Registration, s.Registration), ant.Set(&f.Captcha, s.Captcha))
 	return err
 }

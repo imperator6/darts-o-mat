@@ -38,6 +38,14 @@ generate:
 	go tool templ generate
 	go generate ./internal/common/...
 
+# Generate SQL and update the schema snapshot for both database dialects.
+.PHONY: migrations
+migrations: export MIGRATION_NAME = $(NAME)
+migrations:
+	@test -n "$$MIGRATION_NAME" || { echo "Usage: make migrations NAME=describe_change"; exit 2; }
+	go run ./internal/server/store/cmd/migrations sqlite diff "$$MIGRATION_NAME"
+	go run ./internal/server/store/cmd/migrations postgres diff "$$MIGRATION_NAME"
+
 # go mod tidy in both modules (needs the network).
 .PHONY: tidy
 tidy:

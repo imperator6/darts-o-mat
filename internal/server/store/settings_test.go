@@ -78,7 +78,7 @@ func TestDeletingAGameDeletesItsSettings(t *testing.T) {
 		return g
 	}
 	rows := func() int64 {
-		n, err := st.db.NewSelect().Model((*x01Row)(nil)).Count(ctx)
+		n, err := st.db.X01.Count(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}

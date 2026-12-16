@@ -10,7 +10,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
 
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 )
 
 // MaxLegs is the most legs a game (or a set) can need to win, MaxSets the most sets.
@@ -65,29 +65,29 @@ const CricketFromTen Discipline = "10-20"
 // off. A tournament has them once for all its games. Both store them as
 // columns of their own table, except the mode's settings (a table per mode).
 type Settings struct {
-	Mode Mode `bun:",notnull" json:"mode"`
+	Mode Mode `json:"mode"`
 	// Legs is how many legs win the game, or a set when playing sets; at least 1.
-	Legs int `bun:",notnull,default:1" json:"legs"`
+	Legs int `ant:"default=1" json:"legs"`
 	// Sets is how many sets win the game; 1 is a game without sets.
-	Sets int `bun:",notnull,default:1" json:"sets"`
+	Sets int `ant:"default=1" json:"sets"`
 	// BullOff lets the players bull off for who starts the first leg.
-	BullOff bool `bun:",notnull,default:false" json:"bull_off"`
+	BullOff bool `ant:"default=false" json:"bull_off"`
 	// TurnSeconds is how long a player has for their turn; if they take longer, the turn is
 	// skipped, and after MaxSkips skipped turns in a row they leave the game. 0 is no limit.
-	TurnSeconds int `bun:",notnull,default:0" json:"turn_seconds,omitempty"`
+	TurnSeconds int `ant:"default=0" json:"turn_seconds,omitempty"`
 	// RoundLimit is how many rounds a leg lasts at most: then the player ahead wins it, see
 	// package turn (a game without a winner is over). Without one it is MaxRoundLimit.
-	RoundLimit int `bun:",notnull,default:100" json:"round_limit,omitempty"`
+	RoundLimit int `ant:"default=100" json:"round_limit,omitempty"`
 	// SettingsID is the row of the mode's settings in the mode's own table, set by the
 	// store (the games of a tournament share the row of the tournament).
-	SettingsID int64 `bun:",notnull,default:0" json:"-"`
+	SettingsID int64 `ant:"default=0" json:"-"`
 	// Discipline is DisciplineOf the rules, set by the store when it saves them, so that SQL
 	// can narrow the darts of a heatmap down to it.
-	Discipline Discipline `bun:",notnull,default:''" json:"-"`
+	Discipline Discipline `ant:"default=''" json:"-"`
 	// Rules are the settings of the mode, a pointer to the type that fits Mode (see
 	// NewRules). To decode JSON, set Rules to NewRules(mode) first: json fills in what the
 	// interface points to.
-	Rules Rules `bun:"-" json:"rules"`
+	Rules Rules `ant:"-" json:"rules"`
 }
 
 // WithDefaults fills in what wasn't given: a single leg, no sets and the highest round
@@ -132,10 +132,10 @@ const MaxSeats = 8
 // it isn't open. It starts once all seats are taken and the invited players accepted.
 // Strangers see it in the list of open games until then, see service.OpenLobbies.
 type Lobby struct {
-	Seats int `bun:",notnull,default:0" json:"seats,omitempty"`
+	Seats int `ant:"default=0" json:"seats,omitempty"`
 	// BoardOnly lets only players with a board take part, everyone: the creator, invited
 	// friends and strangers. Their darts then come from cameras, not typed in by hand.
-	BoardOnly bool `bun:",notnull,default:false" json:"board_only,omitempty"`
+	BoardOnly bool `ant:"default=false" json:"board_only,omitempty"`
 }
 
 // Open reports whether strangers can join.
@@ -187,57 +187,67 @@ func (l Lobby) Validate(s Settings, players, min, max int) error {
 // and the board they throw on. All players of a game are equal; whoever controls a player
 // (their account, or for a guest the account they are a guest of) enters their darts.
 type Participant struct {
-	bun.BaseModel `bun:"table:game_players"`
-
-	GameID   int64 `bun:",pk" json:"-"`
-	PlayerID int64 `bun:",pk" json:"player_id"`
+	GameID   int64 `json:"-"`
+	PlayerID int64 `json:"player_id"`
 	// Position is the place in the throwing order, counting up from 0 (not necessarily
 	// without gaps after a player left the lobby).
-	Position int              `bun:"place,notnull" json:"position"`
-	Status   InvitationStatus `bun:",notnull" json:"status"`
+	Position int              `ant:"column=place" json:"position"`
+	Status   InvitationStatus `json:"status"`
 	// BoardID is the board the player throws on: its cameras report their darts. Nil: they
 	// enter their darts by hand.
 	BoardID *int64 `json:"board_id,omitempty"`
 	// BotSpreadUM is how far a bot's darts land from where it aims, in µm (the standard
 	// deviation per direction); 0 for a player who isn't a bot. It belongs to the seat, so
 	// a bot plays each game at the strength chosen for it.
-	BotSpreadUM int       `bun:",notnull,default:0" json:"bot_spread_um,omitempty"`
-	CreatedAt   time.Time `bun:",nullzero,notnull,default:current_timestamp" json:"-"`
+	BotSpreadUM int       `ant:"default=0" json:"bot_spread_um,omitempty"`
+	CreatedAt   time.Time `ant:"default=current_timestamp" json:"-"`
+}
+
+func (Participant) Configure(b *ant.ModelBuilder[Participant]) {
+	b.Table("game_players")
+	f := ant.Fields[Participant]()
+	b.CompositeKey(ant.F(&f.GameID), ant.F(&f.PlayerID))
+	b.Index(&f.BoardID).Name("game_players_board_id")
+	b.Index(&f.PlayerID).Name("game_players_player_id")
 }
 
 // Game holds what is needed to replay a game: its settings and the players in throwing
 // order. The darts are stored separately and the current state is computed with Play.
 type Game struct {
-	bun.BaseModel `bun:"table:games"`
-
-	ID int64 `bun:",pk,autoincrement" json:"id"`
+	ID int64 `json:"id"`
 	Settings
 	Lobby
 	// Participants are the players in throwing order (see PlayerIDs). They are stored in a
 	// table of their own and filled in when the game is loaded.
-	Participants []Participant `bun:"-" json:"participants"`
+	Participants []Participant `ant:"-" json:"participants"`
 	// BullOffCloser is the player the players found closer when bulling off ended in a
 	// tie, see turn.Log.BullOffCloser.
 	BullOffCloser *int64    `json:"bull_off_closer,omitempty"`
-	CreatedAt     time.Time `bun:",nullzero,notnull,default:current_timestamp" json:"created_at"`
+	CreatedAt     time.Time `ant:"default=current_timestamp" json:"created_at"`
 	// StartedAt is when the game started: a player started it in the lobby, or the last
 	// seat of an open game was taken. The first turn's time begins then. Nil while it waits
 	// in the lobby.
-	StartedAt *time.Time `bun:",nullzero" json:"started_at,omitempty"`
+	StartedAt *time.Time `json:"started_at,omitempty"`
 	// CompletedAt is when a player of the finished game went on to another game or
 	// tournament; after that it can't be undone or corrected anymore. Nil until then; see
 	// Completed for the other way a game gets completed.
-	CompletedAt *time.Time `bun:",nullzero" json:"completed_at,omitempty"`
+	CompletedAt *time.Time `json:"completed_at,omitempty"`
 	// AbortedAt is set when the game ended without a winner, because too many players left
 	// it: it takes no more darts.
-	AbortedAt *time.Time `bun:",nullzero" json:"aborted_at,omitempty"`
+	AbortedAt *time.Time `json:"aborted_at,omitempty"`
 	// TournamentID is the tournament the game is a match of (TournamentMatch, the index
 	// in its schedule), nil for a single game.
 	TournamentID    *int64 `json:"tournament_id,omitempty"`
-	TournamentMatch int    `bun:",notnull,default:0" json:"tournament_match,omitempty"`
+	TournamentMatch int    `ant:"default=0" json:"tournament_match,omitempty"`
 	// RematchOf is the finished game this one is the rematch of (service.Rematch), nil for
 	// any other game. A game has at most one rematch.
 	RematchOf *int64 `json:"rematch_of,omitempty"`
+}
+
+func (Game) Configure(b *ant.ModelBuilder[Game]) {
+	b.Table("games")
+	f := ant.Fields[Game]()
+	b.Index(&f.RematchOf).Name("games_rematch_of").Unique()
 }
 
 // PlayerIDs returns the players in throwing order.

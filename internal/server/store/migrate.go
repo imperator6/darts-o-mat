@@ -3,67 +3,69 @@ package store
 import (
 	"context"
 	"embed"
-	"fmt"
 	"io/fs"
 
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect"
-	"github.com/uptrace/bun/migrate"
+	"github.com/skudra-go/ant"
+	"github.com/skudra-go/ant/dialect/postgres"
+	"github.com/skudra-go/ant/dialect/sqlite"
+	"github.com/skudra-go/ant/migrate"
 )
 
-// migrationFiles are the schema's changes, one directory per database with the same names:
-// since-<tag>/<time>_<what>.tx.up.sql, grouped by the release they came after, each run in a
-// transaction, statements split by "--bun:split". Bun finds them in the subdirectories too.
-//
 //go:embed migrations
 var migrationFiles embed.FS
 
-// migrationLock is the key of the PostgreSQL advisory lock around the migrations; any
-// number that nothing else on the database locks.
-const migrationLock = 0x6461727473 // "darts"
+func migrationConfig(engine string) (migrate.Config, error) {
+	files, err := fs.Sub(migrationFiles, "migrations/"+engine)
+	if err != nil {
+		return migrate.Config{}, err
+	}
+	return migrate.Config{FS: files}, nil
+}
 
-// migrateSchema brings the database's schema up to date. Bun records the migrations that ran
-// in the table bun_migrations.
-//
-// On PostgreSQL it holds an advisory lock meanwhile, so replicas starting together don't
-// run the same migration twice: the second waits and then finds nothing to do. The lock
-// belongs to the connection, so it is gone when the process dies. SQLite is one file in
-// one process.
-//
-// Once they start, the migrations run to the end even if ctx is cancelled (SIGTERM while
-// the server starts): Bun commits a migration and only then records it in bun_migrations,
-// so a stop between the two would leave a change that ran but isn't recorded, and every
-// later start would fail running it again. Waiting for the lock stays cancellable.
-func migrateSchema(ctx context.Context, db *bun.DB) error {
-	dir := "migrations/sqlite"
-	if db.Dialect().Name() == dialect.PG {
-		dir = "migrations/postgres"
-		conn, err := db.Conn(ctx)
+// Use the same advisory lock key across server versions.
+const migrationLock = 0x6461727473
+
+func migrateSchema(ctx context.Context, db *database) error {
+	engine := db.Dialect().Name()
+	exists := "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='bun_migrations')"
+	if engine == "postgres" {
+		exists = "SELECT to_regclass('bun_migrations') IS NOT NULL"
+		unlock, err := advisoryLock(ctx, db, migrationLock)
 		if err != nil {
 			return err
 		}
-		defer conn.Close()
-		if _, err := conn.ExecContext(ctx, "SELECT pg_advisory_lock(?)", migrationLock); err != nil {
-			return fmt.Errorf("lock the migrations: %w", err)
-		}
-		// Closing only returns the connection to the pool, which keeps the lock.
-		defer conn.ExecContext(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock(?)", migrationLock)
+		defer unlock()
 	}
+	// Once started, finish recording the migrations even during server shutdown.
 	ctx = context.WithoutCancel(ctx)
-	files, err := fs.Sub(migrationFiles, dir)
+	cfg, err := migrationConfig(engine)
 	if err != nil {
 		return err
 	}
-	migrations := migrate.NewMigrations()
-	if err := migrations.Discover(files); err != nil {
+	cfg.NoLock = true
+	var legacy bool
+	if err := db.DB().QueryRowContext(ctx, exists).Scan(&legacy); err != nil {
 		return err
 	}
-	migrator := migrate.NewMigrator(db, migrations, migrate.WithMarkAppliedOnSuccess(true))
-	if err := migrator.Init(ctx); err != nil {
-		return err
+	if legacy {
+		versions, err := ant.Raw[string](db, "SELECT name FROM bun_migrations").All(ctx)
+		if err != nil {
+			return err
+		}
+		cfg.Skip = versions
 	}
-	if _, err := migrator.Migrate(ctx); err != nil {
-		return fmt.Errorf("migrate the database: %w", err)
+	return migrate.Up(ctx, db, cfg)
+}
+
+// MigrationCLI runs Ant's developer commands with the same models as the store.
+// Run it from the repository root to use the writable migration directories.
+func MigrationCLI(engine string) {
+	d := sqlite.Dialect
+	if engine == "postgres" {
+		d = postgres.Dialect
 	}
-	return nil
+	migrate.Main[database](d, migrate.Config{
+		Dir:        "internal/server/store/migrations",
+		PerDialect: true,
+	})
 }

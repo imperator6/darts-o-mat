@@ -2,29 +2,32 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/page"
+	"github.com/skudra-go/ant"
 )
 
 // ListPages returns the pages that have a text.
 func (store *Store) ListPages(ctx context.Context) ([]page.Page, error) {
-	var pages []page.Page
-	err := store.db.NewSelect().Model(&pages).Where("text <> ''").Scan(ctx)
-	return pages, err
+	return list(ctx, store.db.Pages.Where(ant.Ne(&pageCols.Text, "")))
 }
 
 // SetPage stores the text of a page, replacing the one before.
 func (store *Store) SetPage(ctx context.Context, p page.Page) error {
-	_, err := store.db.NewInsert().Model(&p).On("CONFLICT (name) DO UPDATE").Set("text = EXCLUDED.text").Exec(ctx)
+	f := pageCols
+	_, err := store.db.Pages.Upsert(ctx, &p, ant.OnConflict(&f.Name).DoUpdate(ant.F(&f.Text)))
 	return err
 }
 
 // GetPage returns the text of a page, empty while it has none.
 func (store *Store) GetPage(ctx context.Context, name page.Name) (string, error) {
-	var texts []string
-	err := store.db.NewSelect().Model((*page.Page)(nil)).Column("text").Where("name = ?", name).Scan(ctx, &texts)
-	if err != nil || len(texts) == 0 {
+	p, err := store.db.Pages.Find(ctx, name)
+	if errors.Is(err, ant.ErrNotFound) {
+		return "", nil
+	}
+	if err != nil {
 		return "", err
 	}
-	return texts[0], nil
+	return p.Text, nil
 }

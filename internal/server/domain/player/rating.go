@@ -1,6 +1,6 @@
 package player
 
-import "github.com/uptrace/bun"
+import "github.com/skudra-go/ant"
 
 // MinRatings is how many thumbs, from different players, a player needs before others see the share of the good
 // ones: with fewer one angry loser would be the whole picture.
@@ -11,12 +11,17 @@ const MinRatings = 3
 // in a reputation only the newest per pair counts.
 // Only players with an account rate and are rated, not guests.
 type Rating struct {
-	bun.BaseModel `bun:"table:ratings"`
+	GameID  int64 `json:"-"`
+	RaterID int64 `json:"-"`
+	RatedID int64 `json:"player_id"`
+	Up      bool  `json:"up"`
+}
 
-	GameID  int64 `bun:",pk" json:"-"`
-	RaterID int64 `bun:",pk" json:"-"`
-	RatedID int64 `bun:",pk" json:"player_id"`
-	Up      bool  `bun:",notnull" json:"up"`
+func (Rating) Configure(b *ant.ModelBuilder[Rating]) {
+	b.Table("ratings")
+	f := ant.Fields[Rating]()
+	b.CompositeKey(ant.F(&f.GameID), ant.F(&f.RaterID), ant.F(&f.RatedID))
+	b.Index(&f.RatedID).And(&f.RaterID).And(&f.GameID).Name("ratings_rated_id_rater_id_game_id")
 }
 
 // Reputation is the thumbs a player got from others.

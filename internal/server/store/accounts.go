@@ -2,22 +2,19 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/account"
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect"
+	"github.com/skudra-go/ant"
 )
 
 // CreateAccount stores the account together with its player; the first account becomes the
 // admin.
 func (store *Store) CreateAccount(ctx context.Context, a *account.Account, p *player.Player) error {
-	return store.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		exists, err := tx.NewSelect().Model((*account.Account)(nil)).Where("username = ?", a.Username).Exists(ctx)
+	return store.db.Tx(ctx, func(tx *database) error {
+		exists, err := tx.Accounts.Where(ant.Eq(&accountCols.Username, a.Username)).Exists(ctx)
 		if err != nil {
 			return err
 		}
@@ -31,96 +28,84 @@ func (store *Store) CreateAccount(ctx context.Context, a *account.Account, p *pl
 		}
 
 		// The first account is the admin.
-		others, err := tx.NewSelect().Model((*account.Account)(nil)).Exists(ctx)
+		others, err := tx.Accounts.Exists(ctx)
 		if err != nil {
 			return err
 		}
 		a.Admin = !others
 
-		if _, err := tx.NewInsert().Model(p).Exec(ctx); err != nil {
+		if err := tx.Players.Insert(ctx, p); err != nil {
 			return err
 		}
 		a.PlayerID = p.ID
-		_, err = tx.NewInsert().Model(a).Returning("*").Exec(ctx)
-		return err
+		return tx.Accounts.Insert(ctx, a)
 	})
 }
 
 // emailTaken reports whether an account other than the one with the ID has the email; an
 // empty email is never taken.
-func emailTaken(ctx context.Context, tx bun.Tx, email string, id int64) (bool, error) {
+func emailTaken(ctx context.Context, tx *database, email string, id int64) (bool, error) {
 	if email == "" {
 		return false, nil
 	}
-	return tx.NewSelect().Model((*account.Account)(nil)).Where("email = ?", email).Where("id <> ?", id).Exists(ctx)
+	return tx.Accounts.Where(ant.Eq(&accountCols.Email, email),
+		ant.Ne(&accountCols.ID, id)).Exists(ctx)
 }
 
 // SetEmail stores the email of an account, account.ErrEmailTaken if another account has it.
 func (store *Store) SetEmail(ctx context.Context, id int64, email string) error {
-	return store.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+	return store.db.Tx(ctx, func(tx *database) error {
 		if taken, err := emailTaken(ctx, tx, email, id); err != nil {
 			return err
 		} else if taken {
 			return account.ErrEmailTaken
 		}
-		_, err := tx.NewUpdate().Model((*account.Account)(nil)).Set("email = ?", email).Where("id = ?", id).Exec(ctx)
+		_, err := tx.Accounts.Where(ant.Eq(&accountCols.ID, id)).Update(ctx, ant.Set(&accountCols.Email, email))
 		return err
 	})
 }
 
 // OtherAdmin says whether an account other than the given one is an admin.
 func (store *Store) OtherAdmin(ctx context.Context, accountID int64) (bool, error) {
-	return store.db.NewSelect().Model((*account.Account)(nil)).Where("admin AND id <> ?", accountID).Exists(ctx)
+	return store.db.Accounts.Where(ant.Eq(&accountCols.Admin, true), ant.Ne(&accountCols.ID, accountID)).Exists(ctx)
 }
 
 // ListAdmins returns the admins, by username.
 func (store *Store) ListAdmins(ctx context.Context) ([]account.Account, error) {
-	var admins []account.Account
-	err := store.db.NewSelect().Model(&admins).Where("admin").Order("username").Scan(ctx)
-	return admins, err
+	return list(ctx, store.db.Accounts.Where(ant.Eq(&accountCols.Admin, true)).OrderBy(&accountCols.Username))
 }
 
 // ListAccounts returns up to limit accounts, the newest first; with a search only those
 // whose username or email contains it.
-func (store *Store) ListAccounts(ctx context.Context, search string, limit int64) ([]account.Account, error) {
-	var accounts []account.Account
-	q := store.db.NewSelect().Model(&accounts).Order("created_at DESC", "id DESC").Limit(limit)
+func (store *Store) ListAccounts(ctx context.Context, search string, limit int) ([]account.Account, error) {
+	f := accountCols
+	q := store.db.Accounts.Query().OrderByDesc(&f.CreatedAt).OrderByDesc(&f.ID).Limit(limit)
 	if search != "" {
-		pattern := "%" + escapeLike(search) + "%"
-		q = q.Where(`username LIKE ? ESCAPE '\' OR email LIKE ? ESCAPE '\'`, pattern, pattern)
+		q = q.Where(ant.Or(ant.Contains(&f.Username, search), ant.Contains(&f.Email, search)))
 	}
-	err := q.Scan(ctx)
-	return accounts, err
-}
-
-// escapeLike makes the wildcards of LIKE (% and _, both allowed in usernames and emails)
-// match only themselves.
-func escapeLike(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+	return list(ctx, q)
 }
 
 // SetDisabled disables an account, which ends its sessions, or enables it again;
 // account.ErrAdminAccount for disabling an admin, checked in the update, so a role given
 // meanwhile counts.
 func (store *Store) SetDisabled(ctx context.Context, id int64, disabled bool) error {
-	return store.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		q := tx.NewUpdate().Model((*account.Account)(nil)).Set("disabled = ?", disabled).Where("id = ?", id)
+	return store.db.Tx(ctx, func(tx *database) error {
+		q := tx.Accounts.Where(ant.Eq(&accountCols.ID, id))
 		if disabled {
-			q = q.Where("NOT admin")
+			q = q.Where(ant.Eq(&accountCols.Admin, false))
 		}
-		res, err := q.Exec(ctx)
+		n, err := q.Update(ctx, ant.Set(&accountCols.Disabled, disabled))
 		if err != nil {
 			return err
 		}
-		if n, err := res.RowsAffected(); err != nil {
-			return err
-		} else if n == 0 {
+		if n == 0 {
 			return account.ErrAdminAccount
 		}
 		if !disabled {
 			return nil
 		}
-		_, err = tx.NewDelete().Model((*account.Session)(nil)).Where("account_id = ?", id).Exec(ctx)
+		_, err = tx.Sessions.Where(ant.Eq(&sessionCols.AccountID, id)).Delete(ctx)
 		return err
 	})
 }
@@ -128,13 +113,13 @@ func (store *Store) SetDisabled(ctx context.Context, id int64, disabled bool) er
 // SetAdmin gives an account the admin role or takes it away; account.ErrLastAdmin if it is the
 // last admin.
 func (store *Store) SetAdmin(ctx context.Context, id int64, admin bool) error {
-	return store.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+	return store.db.Tx(ctx, func(tx *database) error {
 		if !admin {
 			if err := keepAdmin(ctx, tx, id); err != nil {
 				return err
 			}
 		}
-		_, err := tx.NewUpdate().Model((*account.Account)(nil)).Set("admin = ?", admin).Where("id = ?", id).Exec(ctx)
+		_, err := tx.Accounts.Where(ant.Eq(&accountCols.ID, id)).Update(ctx, ant.Set(&accountCols.Admin, admin))
 		return err
 	})
 }
@@ -145,13 +130,13 @@ func (store *Store) SetAdmin(ctx context.Context, id int64, admin bool) error {
 // waits and then no longer counts the admin the first one took away, so two admins can't
 // each take away one of the last two. SQLite has one connection, its transactions don't
 // overlap.
-func keepAdmin(ctx context.Context, tx bun.Tx, id int64) error {
-	q := tx.NewSelect().Model((*account.Account)(nil)).Column("id").Where("admin").Order("id")
-	if tx.Dialect().Name() == dialect.PG {
-		q = q.For("UPDATE")
+func keepAdmin(ctx context.Context, tx *database, id int64) error {
+	q := tx.Accounts.Where(ant.Eq(&accountCols.Admin, true)).OrderBy(&accountCols.ID)
+	if tx.Dialect().Name() == "postgres" {
+		q = q.ForUpdate()
 	}
-	var admins []int64
-	if err := q.Scan(ctx, &admins); err != nil {
+	admins, err := ant.Pluck(ctx, q, &accountCols.ID)
+	if err != nil {
 		return err
 	}
 	if len(admins) == 1 && admins[0] == id {
@@ -161,35 +146,29 @@ func keepAdmin(ctx context.Context, tx bun.Tx, id int64) error {
 }
 
 func (store *Store) GetAccount(ctx context.Context, id int64) (account.Account, error) {
-	var a account.Account
-	err := store.db.NewSelect().Model(&a).Where("id = ?", id).Scan(ctx)
-	return a, notFound(err)
+	return one(store.db.Accounts.Where(ant.Eq(&accountCols.ID, id)).First(ctx))
 }
 
 func (store *Store) GetAccountByUsername(ctx context.Context, username string) (account.Account, error) {
-	var a account.Account
-	err := store.db.NewSelect().Model(&a).Where("username = ?", username).Scan(ctx)
-	return a, notFound(err)
+	return one(store.db.Accounts.Where(ant.Eq(&accountCols.Username, username)).First(ctx))
 }
 
 // CreateSession stores a new session and deletes the sessions of all accounts that expired
 // by now: their cookies are gone with them, so no request would ever delete them.
 func (store *Store) CreateSession(ctx context.Context, s *account.Session, now time.Time) error {
-	return store.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		if _, err := tx.NewDelete().Model((*account.Session)(nil)).Where("expires_at <= ?", now).Exec(ctx); err != nil {
+	return store.db.Tx(ctx, func(tx *database) error {
+		if _, err := tx.Sessions.Where(ant.Lte(&sessionCols.ExpiresAt, now)).Delete(ctx); err != nil {
 			return err
 		}
-		_, err := tx.NewInsert().Model(s).Exec(ctx)
-		return err
+		return tx.Sessions.Insert(ctx, s)
 	})
 }
 
 // GetSession returns the session with the token hash, ErrNotFound if it doesn't exist or is expired.
 func (store *Store) GetSession(ctx context.Context, tokenHash string) (account.Session, error) {
-	var s account.Session
-	err := store.db.NewSelect().Model(&s).Where("token_hash = ?", tokenHash).Scan(ctx)
+	s, err := one(store.db.Sessions.Find(ctx, tokenHash))
 	if err != nil {
-		return s, notFound(err)
+		return s, err
 	}
 	if time.Now().After(s.ExpiresAt) {
 		_ = store.DeleteSession(ctx, tokenHash)
@@ -201,29 +180,34 @@ func (store *Store) GetSession(ctx context.Context, tokenHash string) (account.S
 // SetPassword stores the password hash of an account and ends its sessions except the one
 // with keepTokenHash.
 func (store *Store) SetPassword(ctx context.Context, id int64, hash, keepTokenHash string) error {
-	return store.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		if _, err := tx.NewUpdate().Model((*account.Account)(nil)).Set("password_hash = ?", hash).Where("id = ?", id).Exec(ctx); err != nil {
+	return store.db.Tx(ctx, func(tx *database) error {
+		if _, err := tx.Accounts.
+			Where(ant.Eq(&accountCols.ID, id)).
+			Update(ctx, ant.Set(&accountCols.PasswordHash, hash)); err != nil {
 			return err
 		}
-		_, err := tx.NewDelete().Model((*account.Session)(nil)).Where("account_id = ? AND token_hash <> ?", id, keepTokenHash).Exec(ctx)
+		_, err := tx.Sessions.
+			Where(ant.Eq(&sessionCols.AccountID, id), ant.Ne(&sessionCols.TokenHash, keepTokenHash)).Delete(ctx)
 		return err
 	})
 }
 
 func (store *Store) DeleteSession(ctx context.Context, tokenHash string) error {
-	_, err := store.db.NewDelete().Model((*account.Session)(nil)).Where("token_hash = ?", tokenHash).Exec(ctx)
+	_, err := store.db.Sessions.Where(ant.Eq(&sessionCols.TokenHash, tokenHash)).Delete(ctx)
 	return err
 }
 
 // SetLanguage stores the language of an account's web interface.
 func (store *Store) SetLanguage(ctx context.Context, a *account.Account) error {
-	_, err := store.db.NewUpdate().Model(a).Column("language").WherePK().Exec(ctx)
+	_, err := store.db.Accounts.
+		Where(ant.Eq(&accountCols.ID, a.ID)).
+		Update(ctx, ant.Set(&accountCols.Language, a.Language))
 	return err
 }
 
-// notFound translates sql.ErrNoRows into ErrNotFound.
+// notFound translates ant.ErrNotFound into ErrNotFound.
 func notFound(err error) error {
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, ant.ErrNotFound) {
 		return ErrNotFound
 	}
 	return err
@@ -231,13 +215,17 @@ func notFound(err error) error {
 
 // SetInvisible stores whether the account hides from its friends that it is online.
 func (store *Store) SetInvisible(ctx context.Context, a *account.Account) error {
-	_, err := store.db.NewUpdate().Model(a).Column("invisible").WherePK().Exec(ctx)
+	_, err := store.db.Accounts.
+		Where(ant.Eq(&accountCols.ID, a.ID)).
+		Update(ctx, ant.Set(&accountCols.Invisible, a.Invisible))
 	return err
 }
 
 // SetLastSeen stores when the account was last online.
 func (store *Store) SetLastSeen(ctx context.Context, accountID int64, t time.Time) error {
-	_, err := store.db.NewUpdate().Model((*account.Account)(nil)).Set("last_seen_at = ?", t).Where("id = ?", accountID).Exec(ctx)
+	_, err := store.db.Accounts.
+		Where(ant.Eq(&accountCols.ID, accountID)).
+		Update(ctx, ant.Set(&accountCols.LastSeenAt, &t))
 	return err
 }
 
@@ -248,9 +236,7 @@ func (store *Store) LastSeen(ctx context.Context, accountIDs []int64) (map[int64
 	if len(accountIDs) == 0 {
 		return seen, nil
 	}
-	var accounts []account.Account
-	err := store.db.NewSelect().Model(&accounts).Column("id", "last_seen_at").
-		Where("id IN (?)", bun.In(accountIDs)).Where("last_seen_at IS NOT NULL").Scan(ctx)
+	accounts, err := ant.Raw[account.Account](store.db, "SELECT id,last_seen_at FROM accounts WHERE id IN (?) AND last_seen_at IS NOT NULL", accountIDs).All(ctx)
 	for _, a := range accounts {
 		seen[a.ID] = *a.LastSeenAt
 	}

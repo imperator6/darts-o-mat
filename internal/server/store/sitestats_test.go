@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sj14/darts-o-mat/internal/server/domain/account"
 	"github.com/sj14/darts-o-mat/internal/server/domain/board"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
@@ -15,6 +14,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
 	"github.com/sj14/darts-o-mat/internal/server/domain/tournament"
 	"github.com/sj14/darts-o-mat/internal/server/store/storetest"
+	"github.com/skudra-go/ant"
 )
 
 // SiteStats counts the rows of each kind, the recent ones by their time, on both databases.
@@ -39,9 +39,9 @@ func testSiteStats(t *testing.T, st *Store) {
 	now := time.Now()
 	yesterday := now.AddDate(0, 0, -1)
 	lastMonth := now.AddDate(0, 0, -site.RecentDays-1)
-	insert := func(model any) {
+	check := func(err error) {
 		t.Helper()
-		if _, err := st.db.NewInsert().Model(model).Exec(ctx); err != nil {
+		if err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -49,38 +49,39 @@ func testSiteStats(t *testing.T, st *Store) {
 	anna, ben := createAccount(t, st, "anna"), createAccount(t, st, "ben")
 	createAccount(t, st, "carl") // registered now, never active
 	dora := createAccount(t, st, "dora")
-	if _, err := st.db.NewUpdate().Model((*account.Account)(nil)).Set("last_seen_at = ?", yesterday).Where("id = ?", anna.ID).Exec(ctx); err != nil {
+	if _, err := st.db.Accounts.
+		Where(ant.Eq(&accountCols.ID, anna.ID)).
+		Update(ctx, ant.Set(&accountCols.LastSeenAt, &yesterday)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.db.NewUpdate().Model((*account.Account)(nil)).Set("last_seen_at = ?", now.AddDate(0, 0, -10)).Set("created_at = ?", lastMonth).Where("id = ?", ben.ID).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
+	_, err := ant.Raw[any](st.db, "UPDATE accounts SET last_seen_at = ?,created_at = ? WHERE id = ?", now.AddDate(0, 0, -10), lastMonth, ben.ID).Exec(ctx)
+	check(err)
 	if err := st.SetDisabled(ctx, dora.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	insert(&player.Player{Name: "guest", GuestOf: &anna.ID})
-	insert(&player.Player{Name: "deleted guest", GuestOf: &anna.ID, DeletedAt: &yesterday})
+	check(st.db.Players.Insert(ctx, &player.Player{Name: "guest", GuestOf: &anna.ID}))
+	check(st.db.Players.Insert(ctx, &player.Player{Name: "deleted guest", GuestOf: &anna.ID, DeletedAt: &yesterday}))
 	bot := player.Player{Name: "Bot", GuestOf: &anna.ID, Bot: true} // neither a guest nor its darts count
-	insert(&bot)
+	check(st.db.Players.Insert(ctx, &bot))
 
 	x01 := game.Settings{Mode: game.ModeX01}
-	insert(&game.Game{Settings: x01})                                                 // in the lobby
-	insert(&game.Game{Settings: x01, StartedAt: &yesterday})                          // running
-	insert(&game.Game{Settings: x01, StartedAt: &yesterday, CompletedAt: &yesterday}) // completed lately
-	insert(&game.Game{Settings: x01, StartedAt: &lastMonth, CompletedAt: &lastMonth})
-	insert(&game.Game{Settings: game.Settings{Mode: game.ModeCricket}, StartedAt: &yesterday, CompletedAt: &yesterday})
-	insert(&game.Game{Settings: x01, StartedAt: &yesterday, AbortedAt: &yesterday})
+	check(st.db.Games.Insert(ctx, &game.Game{Settings: x01}))                                                 // in the lobby
+	check(st.db.Games.Insert(ctx, &game.Game{Settings: x01, StartedAt: &yesterday}))                          // running
+	check(st.db.Games.Insert(ctx, &game.Game{Settings: x01, StartedAt: &yesterday, CompletedAt: &yesterday})) // completed lately
+	check(st.db.Games.Insert(ctx, &game.Game{Settings: x01, StartedAt: &lastMonth, CompletedAt: &lastMonth}))
+	check(st.db.Games.Insert(ctx, &game.Game{Settings: game.Settings{Mode: game.ModeCricket}, StartedAt: &yesterday, CompletedAt: &yesterday}))
+	check(st.db.Games.Insert(ctx, &game.Game{Settings: x01, StartedAt: &yesterday, AbortedAt: &yesterday}))
 
-	insert(&tournament.Tournament{Format: tournament.Knockout, Settings: x01}) // in the lobby
-	insert(&tournament.Tournament{Format: tournament.Knockout, Settings: x01, StartedAt: &yesterday})
-	insert(&tournament.Tournament{Format: tournament.Knockout, Settings: x01, StartedAt: &lastMonth, CompletedAt: &yesterday})
+	check(st.db.Tournaments.Insert(ctx, &tournament.Tournament{Format: tournament.Knockout, Settings: x01})) // in the lobby
+	check(st.db.Tournaments.Insert(ctx, &tournament.Tournament{Format: tournament.Knockout, Settings: x01, StartedAt: &yesterday}))
+	check(st.db.Tournaments.Insert(ctx, &tournament.Tournament{Format: tournament.Knockout, Settings: x01, StartedAt: &lastMonth, CompletedAt: &yesterday}))
 
 	x, y := 1.0, 2.0
-	insert(&throw.Dart{GameID: 2, PlayerID: anna.PlayerID, Number: 20, Segment: 1, CreatedAt: yesterday})
-	insert(&throw.Dart{GameID: 2, PlayerID: anna.PlayerID, Number: 20, Segment: 1, X: &x, Y: &y, CreatedAt: yesterday})
-	insert(&throw.Dart{GameID: 2, PlayerID: anna.PlayerID, Takeout: true, CreatedAt: yesterday})
-	insert(&throw.Dart{GameID: 2, PlayerID: bot.ID, Number: 20, Segment: 1, X: &x, Y: &y, CreatedAt: yesterday})
-	insert(&throw.Dart{GameID: 4, PlayerID: anna.PlayerID, Number: 20, Segment: 1, X: &x, Y: &y, CreatedAt: lastMonth}) // a game started before
+	check(st.db.Darts.Insert(ctx, &throw.Dart{GameID: 2, PlayerID: anna.PlayerID, Number: 20, Segment: 1, CreatedAt: yesterday}))
+	check(st.db.Darts.Insert(ctx, &throw.Dart{GameID: 2, PlayerID: anna.PlayerID, Number: 20, Segment: 1, X: &x, Y: &y, CreatedAt: yesterday}))
+	check(st.db.Darts.Insert(ctx, &throw.Dart{GameID: 2, PlayerID: anna.PlayerID, Takeout: true, CreatedAt: yesterday}))
+	check(st.db.Darts.Insert(ctx, &throw.Dart{GameID: 2, PlayerID: bot.ID, Number: 20, Segment: 1, X: &x, Y: &y, CreatedAt: yesterday}))
+	check(st.db.Darts.Insert(ctx, &throw.Dart{GameID: 4, PlayerID: anna.PlayerID, Number: 20, Segment: 1, X: &x, Y: &y, CreatedAt: lastMonth})) // a game started before
 
 	boards := []board.Board{{AccountID: anna.ID, Name: "a", LastUsedAt: &yesterday}, {AccountID: anna.ID, Name: "b", LastUsedAt: &lastMonth}, {AccountID: ben.ID, Name: "c"}}
 	for i := range boards {

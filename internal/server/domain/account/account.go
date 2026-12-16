@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 )
 
 var (
@@ -30,30 +30,34 @@ var usernamePattern = regexp.MustCompile(`^[a-z0-9._-]{3,32}$`)
 
 // Account is fixed to one player, which represents the account in games.
 type Account struct {
-	bun.BaseModel `bun:"table:accounts"`
-
-	ID       int64  `bun:",pk,autoincrement" json:"id"`
-	Username string `bun:",notnull,unique" json:"username"`
+	ID       int64  `json:"id"`
+	Username string `ant:"unique" json:"username"`
 	// Email is optional (empty without one) and not confirmed: nothing is sent to it yet. It is unique among the accounts that have one.
-	Email        string `bun:",notnull,default:''" json:"email,omitempty"`
-	PasswordHash string `bun:",notnull" json:"-"`
-	PlayerID     int64  `bun:",notnull,unique" json:"player_id"`
+	Email        string `ant:"default=''" json:"email,omitempty"`
+	PasswordHash string `json:"-"`
+	PlayerID     int64  `ant:"unique" json:"player_id"`
 	// Language of the web interface (see i18n.Lang); empty: the browser's.
-	Language  string    `bun:",notnull,default:''" json:"language"`
-	CreatedAt time.Time `bun:",nullzero,notnull,default:current_timestamp" json:"created_at"`
+	Language  string    `ant:"default=''" json:"language"`
+	CreatedAt time.Time `ant:"default=current_timestamp" json:"created_at"`
 	// Admin may change the settings of the server, e.g. the imprint. The first account
 	// registered is the admin.
-	Admin bool `bun:",notnull,default:false" json:"admin"`
+	Admin bool `ant:"default=false" json:"admin"`
 	// Invisible hides from the account's friends whether it is online or playing: they see
 	// it offline (incognito).
-	Invisible bool `bun:",notnull,default:false" json:"invisible"`
+	Invisible bool `ant:"default=false" json:"invisible"`
 	// LastSeenAt is when the account last made a request or had a page with live updates
 	// open, for its friends (written at most once a minute); nil if never. Not in the API:
 	// the friends only see whether it is online.
-	LastSeenAt *time.Time `bun:",nullzero" json:"-"`
+	LastSeenAt *time.Time `json:"-"`
 	// Disabled accounts can't log in; an admin disables and enables them. Admins can't be
 	// disabled.
-	Disabled bool `bun:",notnull,default:false" json:"-"`
+	Disabled bool `ant:"default=false" json:"-"`
+}
+
+func (Account) Configure(b *ant.ModelBuilder[Account]) {
+	b.Table("accounts")
+	f := ant.Fields[Account]()
+	b.Index(&f.Email).Name("accounts_email_key").Unique().Where("email <> ''")
 }
 
 // NormalizeUsername makes usernames case-insensitive.
@@ -98,11 +102,16 @@ func ValidatePassword(password string) error {
 // Session is a login. Only the SHA-256 hash of the token is stored,
 // the token itself is only known to the client (in a cookie).
 type Session struct {
-	bun.BaseModel `bun:"table:sessions"`
+	TokenHash string
+	AccountID int64
+	ExpiresAt time.Time
+}
 
-	TokenHash string    `bun:",pk"`
-	AccountID int64     `bun:",notnull"`
-	ExpiresAt time.Time `bun:",notnull"`
+func (Session) Configure(b *ant.ModelBuilder[Session]) {
+	b.Table("sessions")
+	b.Key(&ant.Fields[Session]().TokenHash).NotGenerated()
+	f := ant.Fields[Session]()
+	b.Index(&f.ExpiresAt).Name("sessions_expires_at")
 }
 
 type FriendshipStatus string
@@ -115,12 +124,16 @@ const (
 // Friendship between two accounts. It starts as a request from the requester
 // and counts once the addressee accepted. There is at most one per pair, in either direction.
 type Friendship struct {
-	bun.BaseModel `bun:"table:friendships"`
+	RequesterID int64
+	AddresseeID int64
+	Status      FriendshipStatus
+	CreatedAt   time.Time `ant:"default=current_timestamp"`
+}
 
-	RequesterID int64            `bun:",pk"`
-	AddresseeID int64            `bun:",pk"`
-	Status      FriendshipStatus `bun:",notnull"`
-	CreatedAt   time.Time        `bun:",nullzero,notnull,default:current_timestamp"`
+func (Friendship) Configure(b *ant.ModelBuilder[Friendship]) {
+	b.Table("friendships")
+	f := ant.Fields[Friendship]()
+	b.CompositeKey(ant.F(&f.RequesterID), ant.F(&f.AddresseeID))
 }
 
 // Other returns the account on the other side of the friendship.

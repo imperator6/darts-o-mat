@@ -51,9 +51,9 @@ func (v *Variant) UnmarshalText(text []byte) error {
 }
 
 type Settings struct {
-	Variant Variant `bun:",notnull" json:"variant"`
+	Variant Variant `json:"variant"`
 	// FromTen plays the numbers 10 to 20 instead of 15 to 20, known as "Tactics".
-	FromTen bool `bun:",notnull,default:false" json:"from_ten"`
+	FromTen bool `ant:"default=false" json:"from_ten"`
 }
 
 // Targets returns the numbers of the game, in the order a scoreboard shows them: from the

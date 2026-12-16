@@ -41,13 +41,9 @@ func testListRecentResults(t *testing.T, st *Store) {
 		stats.Result{GameID: 2, PlayerID: 2, Mode: game.ModeX01},
 		stats.Result{GameID: 3, PlayerID: 3, Mode: game.ModeX01}, // not asked for
 	)
+	// A mixed batch must preserve the discipline even when the first row uses the default.
+	results = append(results, stats.Result{GameID: 4, PlayerID: 2, Mode: game.ModeX01, Discipline: "other"})
 	if err := st.AddResults(ctx, results); err != nil {
-		t.Fatal(err)
-	}
-	// Another discipline, stored on its own like the results of one game: in a batch Bun
-	// leaves out a column with a default whose first row is the zero value.
-	other := []stats.Result{{GameID: 4, PlayerID: 2, Mode: game.ModeX01, Discipline: "other"}}
-	if err := st.AddResults(ctx, other); err != nil {
 		t.Fatal(err)
 	}
 

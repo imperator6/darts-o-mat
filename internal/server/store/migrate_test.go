@@ -1,281 +1,368 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
-	"fmt"
-	"io/fs"
-	"os"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
-	"github.com/sj14/darts-o-mat/internal/server/domain/account"
-	"github.com/sj14/darts-o-mat/internal/server/domain/board"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/sj14/darts-o-mat/internal/server/domain/page"
-	"github.com/sj14/darts-o-mat/internal/server/domain/player"
-	"github.com/sj14/darts-o-mat/internal/server/domain/site"
-	"github.com/sj14/darts-o-mat/internal/server/domain/stats"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
-	"github.com/sj14/darts-o-mat/internal/server/domain/tournament"
 	"github.com/sj14/darts-o-mat/internal/server/store/storetest"
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/pgdialect"
-	"github.com/uptrace/bun/dialect/sqlitedialect"
-	"github.com/uptrace/bun/driver/pgdriver"
-	"github.com/uptrace/bun/migrate"
+	"github.com/skudra-go/ant"
+	"github.com/skudra-go/ant/dialect"
+	"github.com/skudra-go/ant/dialect/postgres"
+	"github.com/skudra-go/ant/dialect/sqlite"
+	"github.com/skudra-go/ant/migrate"
+	"github.com/skudra-go/ant/schema"
 )
 
-// models are the structs with a table; the migrations have to give each its table.
-var models = []any{
-	(*account.Account)(nil),
-	(*account.Session)(nil),
-	(*account.Friendship)(nil),
-	(*game.Game)(nil),
-	(*x01Row)(nil),
-	(*aroundTheClockRow)(nil),
-	(*cricketRow)(nil),
-	(*freeThrowRow)(nil),
-	(*game.Participant)(nil),
-	(*player.Player)(nil),
-	(*board.Board)(nil),
-	(*board.Token)(nil),
-	(*throw.Dart)(nil),
-	(*stats.Result)(nil),
-	(*stats.TournamentResult)(nil),
-	(*stats.Quit)(nil),
-	(*player.Rating)(nil),
-	(*tournament.Tournament)(nil),
-	(*tournament.Participant)(nil),
-	(*page.Page)(nil),
-	(*site.Settings)(nil),
-	(*serverStart)(nil),
-	(*loginFailure)(nil),
-	(*lastSettings)(nil),
-}
-
-// The SQLite migrations, written by hand, give the same schema as the structs: tables,
-// columns with their types, defaults and keys, and indexes.
 func TestSQLiteMigrationsMatchModels(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	open := func(name string) *bun.DB {
-		sqldb, err := sql.Open("sqlite", "file:"+t.Name()+name+"?mode=memory&cache=shared")
-		if err != nil {
-			t.Fatal(err)
-		}
-		sqldb.SetMaxOpenConns(1)
-		t.Cleanup(func() { sqldb.Close() })
-		return bun.NewDB(sqldb, sqlitedialect.New())
-	}
-
-	migrated := open("migrated")
-	if err := migrateSchema(ctx, migrated); err != nil {
-		t.Fatal(err)
-	}
-	// Running them again does nothing.
-	if err := migrateSchema(ctx, migrated); err != nil {
-		t.Fatal(err)
-	}
-
-	fromModels := open("models")
-	for _, m := range models {
-		if _, err := fromModels.NewCreateTable().Model(m).Exec(ctx); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := fromModels.NewCreateIndex().Model((*account.Account)(nil)).Index("accounts_email_key").
-		Column("email").Unique().Where("email <> ''").Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fromModels.NewCreateIndex().Model((*loginFailure)(nil)).Index("login_failures_key_failed_at").
-		Column("key", "failed_at").Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fromModels.NewCreateIndex().Model((*account.Session)(nil)).Index("sessions_expires_at").
-		Column("expires_at").Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fromModels.NewCreateIndex().Model((*throw.Dart)(nil)).Index("darts_game_id").
-		Column("game_id").Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fromModels.NewCreateIndex().Model((*game.Participant)(nil)).Index("game_players_board_id").
-		Column("board_id").Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fromModels.NewCreateIndex().Model((*game.Participant)(nil)).Index("game_players_player_id").
-		Column("player_id").Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fromModels.NewCreateIndex().Model((*stats.Result)(nil)).Index("game_stats_player_id").
-		Column("player_id").Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fromModels.NewCreateIndex().Model((*player.Rating)(nil)).Index("ratings_rated_id_rater_id_game_id").
-		Column("rated_id", "rater_id", "game_id").Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fromModels.NewCreateIndex().Model((*game.Game)(nil)).Index("games_rematch_of").
-		Column("rematch_of").Unique().Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-
-	if got, want := sqliteSchema(t, migrated), sqliteSchema(t, fromModels); got != want {
-		t.Errorf("the migrations give\n%s\nthe structs\n%s", got, want)
-	}
-}
-
-// sqliteSchema describes the tables and indexes of the database, apart from Bun's own.
-func sqliteSchema(t *testing.T, db *bun.DB) string {
-	t.Helper()
-	ctx := context.Background()
-	var tables []string
-	if err := db.NewRaw("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'bun_%' AND name NOT LIKE 'sqlite_%' ORDER BY name").Scan(ctx, &tables); err != nil {
-		t.Fatal(err)
-	}
-	var b strings.Builder
-	for _, table := range tables {
-		fmt.Fprintf(&b, "%s\n", table)
-		rows, err := db.QueryContext(ctx, "SELECT name, type, \"notnull\", coalesce(dflt_value, ''), pk FROM pragma_table_info(?) ORDER BY name", table)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for rows.Next() {
-			var name, typ, dflt string
-			var notnull, pk int
-			if err := rows.Scan(&name, &typ, &notnull, &dflt, &pk); err != nil {
-				t.Fatal(err)
-			}
-			fmt.Fprintf(&b, "  %s %s notnull=%d default=%s pk=%d\n", name, typ, notnull, dflt, pk)
-		}
-		rows.Close()
-
-		var indexes []string
-		rows, err = db.QueryContext(ctx, "SELECT il.\"unique\", il.partial, group_concat(ii.name) FROM pragma_index_list(?) il, pragma_index_info(il.name) ii GROUP BY il.name", table)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for rows.Next() {
-			var unique, partial int
-			var columns string
-			if err := rows.Scan(&unique, &partial, &columns); err != nil {
-				t.Fatal(err)
-			}
-			indexes = append(indexes, fmt.Sprintf("  index (%s) unique=%d partial=%d\n", columns, unique, partial))
-		}
-		rows.Close()
-		slices.Sort(indexes)
-		b.WriteString(strings.Join(indexes, ""))
-	}
-	return b.String()
-}
-
-// A cancelled context doesn't stop the migrations halfway (a stop while the server starts):
-// all of them run and are recorded, so the next start finds nothing to do.
-func TestMigrationsIgnoreCancel(t *testing.T) {
-	t.Parallel()
-	sqldb, err := sql.Open("sqlite", "file:"+t.Name()+"?mode=memory&cache=shared")
+	dsn := t.TempDir() + "/drift.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_txlock=immediate"
+	st, err := NewSQLite(t.Context(), dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	sqldb.SetMaxOpenConns(1)
-	t.Cleanup(func() { sqldb.Close() })
-	db := bun.NewDB(sqldb, sqlitedialect.New())
-	ctx, cancel := context.WithCancel(context.Background())
+	defer st.Close()
+	checkSchema(t, st.db, dsn)
+}
+
+func TestPostgresMigrationsMatchModels(t *testing.T) {
+	t.Parallel()
+	dsn := storetest.Postgres(t, "darts_o_mat_schema")
+	st := openPostgres(t, dsn)
+	checkSchema(t, st.db, dsn)
+}
+
+func checkSchema(t *testing.T, db *database, dsn string) {
+	t.Helper()
+	ctx := t.Context()
+	d := db.Dialect()
+	cfg, err := migrationConfig(d.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	cfg.Out = &out
+	cfg.DSN = dsn
+	if err := migrate.Run[database](ctx, d, []string{"check"}, cfg); err != nil {
+		t.Fatalf("check migrations: %v\n%s", err, &out)
+	}
+
+	// Drift compares the live schema with the snapshot, including the defaults
+	// that still exist in SQL while Ant #372 prevents declaring them in Go.
+	cfg.Source = driftSource{Source: migrate.FS(cfg.FS)}
+	out.Reset()
+	if err := migrate.Run[database](ctx, d, []string{"drift"}, cfg); err != nil {
+		t.Fatalf("schema drift: %v\n%s", err, &out)
+	}
+
+	// Make one change of each kind and check that native drift reports all three.
+	changeDefault := "ALTER TABLE site_settings ALTER COLUMN registration SET DEFAULT false"
+	if d.Name() == "sqlite" {
+		changeDefault = `
+			ALTER TABLE site_settings RENAME TO previous_site_settings;
+			CREATE TABLE site_settings (
+				id INTEGER NOT NULL PRIMARY KEY,
+				registration BOOLEAN NOT NULL DEFAULT false,
+				captcha BOOLEAN NOT NULL DEFAULT true
+			);
+			INSERT INTO site_settings (id, registration, captcha)
+				SELECT id, registration, captcha FROM previous_site_settings;
+			DROP TABLE previous_site_settings;`
+	}
+	for _, query := range []string{
+		"ALTER TABLE players ADD COLUMN unexpected_column TEXT",
+		"DROP INDEX darts_game_id",
+		changeDefault,
+	} {
+		if _, err := db.DB().ExecContext(ctx, query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out.Reset()
+	err = migrate.Run[database](ctx, d, []string{"drift"}, cfg)
+	if !errors.Is(err, migrate.ErrDrift) {
+		t.Fatalf("want schema drift, got %v\n%s", err, &out)
+	}
+	for _, want := range []string{"players.unexpected_column", "darts_game_id", "site_settings.registration"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("drift did not report %s:\n%s", want, &out)
+		}
+	}
+}
+
+type driftSource struct {
+	migrate.Source
+}
+
+func (s driftSource) Snapshot(ctx context.Context) ([]byte, error) {
+	data, err := s.Source.Snapshot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	snapshot, err := schema.Decode(data)
+	if err != nil {
+		return nil, err
+	}
+	for _, table := range snapshot.Tables {
+		switch table.Name {
+		case "game_stats":
+			table.Column("bots").Default = "false"
+			fallthrough
+		case "quits", "tournament_stats":
+			table.Column("discipline").Default = "''"
+		}
+	}
+	return snapshot.Encode()
+}
+
+func TestMigrationsIgnoreCancel(t *testing.T) {
+	t.Parallel()
+	pool, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	pool.SetMaxOpenConns(1)
+	db, err := ant.Wrap[database](sqlite.Dialect, pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if err := migrateSchema(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	migrations := migrate.NewMigrations()
-	files, err := fs.Sub(migrationFiles, "migrations/sqlite")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := migrations.Discover(files); err != nil {
-		t.Fatal(err)
-	}
-	applied, err := migrate.NewMigrator(db, migrations).AppliedMigrations(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := len(migrations.Sorted()); len(applied) != want {
-		t.Errorf("%d migrations recorded, want %d", len(applied), want)
-	}
+	checkHistory(t, db)
 }
 
-// The PostgreSQL migrations give the schema of the structs: Bun's AutoMigrator finds nothing
-// to change. Needs a PostgreSQL database that may be emptied (storetest.PostgresEnv).
-//
-// When it fails, it prints the SQL that is missing: the start of a new migration.
-func TestPostgresMigrationsMatchModels(t *testing.T) {
-	t.Parallel()
-	dsn := os.Getenv(storetest.PostgresEnv)
-	if dsn == "" {
-		t.Skip(storetest.PostgresEnv + " isn't set")
-	}
-	ctx := context.Background()
-	db := bun.NewDB(sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(dsn))), pgdialect.New())
-	defer db.Close()
-	if _, err := db.ExecContext(ctx, "DROP SCHEMA public CASCADE; CREATE SCHEMA public"); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := migrateSchema(ctx, db); err != nil {
-		t.Fatal(err)
-	}
-	if err := migrateSchema(ctx, db); err != nil {
-		t.Fatal(err)
-	}
-
-	auto, err := migrate.NewAutoMigrator(db, migrate.WithModel(models...), migrate.WithMigrationsDirectoryAuto(t.TempDir()))
+func checkHistory(t *testing.T, db *database) {
+	t.Helper()
+	cfg, err := migrationConfig(db.Dialect().Name())
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := auto.CreateTxSQLMigrations(ctx)
+	entries, err := migrate.Status(t.Context(), db, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range files {
-		if strings.HasSuffix(f.Name, ".up.sql") {
-			t.Errorf("the migrations miss:\n%s", f.Content)
+	if len(entries) == 0 {
+		t.Fatal("empty migration history")
+	}
+	for _, entry := range entries {
+		if entry.State != migrate.Done {
+			t.Errorf("migration %s: %s", entry.ID, entry.State)
 		}
 	}
 }
 
-// Replicas that start together don't run a migration twice: on PostgreSQL the advisory
-// lock lets one migrate while the others wait, and each ran migration is recorded once.
-// Needs DARTS_O_MAT_TEST_POSTGRES like TestPostgresMigrationsMatchModels, but uses a
-// database of its own.
 func TestPostgresMigrationsConcurrently(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
 	dsn := storetest.Postgres(t, "darts_o_mat_migrate_concurrently")
-
 	const replicas = 4
 	errs := make(chan error, replicas)
 	for range replicas {
 		go func() {
-			db := bun.NewDB(sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(dsn))), pgdialect.New())
-			defer db.Close()
-			errs <- migrateSchema(ctx, db)
+			st, err := NewPostgres(t.Context(), dsn)
+			if err == nil {
+				err = st.Close()
+			}
+			errs <- err
 		}()
 	}
 	for range replicas {
 		if err := <-errs; err != nil {
-			t.Errorf("a replica: %v", err)
+			t.Error(err)
 		}
 	}
+	checkHistory(t, openPostgres(t, dsn).db)
+}
 
-	db := bun.NewDB(sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(dsn))), pgdialect.New())
-	defer db.Close()
-	var names []string
-	if err := db.NewSelect().Table("bun_migrations").Column("name").Scan(ctx, &names); err != nil {
-		t.Fatal(err)
+// An older installation already has the initial schema and a real account.
+// The next migration adds the admin flag and makes that account the first admin.
+func TestUpgradeFromBun(t *testing.T) {
+	t.Parallel()
+	for _, engine := range []string{"sqlite", "postgres"} {
+		t.Run(engine, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			driver, dsn := "sqlite", t.TempDir()+"/old.db"
+			open := NewSQLite
+			if engine == "postgres" {
+				driver, dsn = "pgx", storetest.Postgres(t, "darts_o_mat_upgrade")
+				open = NewPostgres
+			}
+			pool, err := sql.Open(driver, dsn)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer pool.Close()
+			initial, err := migrationFiles.ReadFile("migrations/" + engine + "/versions/20261022000000_initial.up.sql")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := pool.ExecContext(ctx, string(initial)); err != nil {
+				t.Fatal(err)
+			}
+			_, err = pool.ExecContext(ctx, `CREATE TABLE bun_migrations (name VARCHAR NOT NULL);
+		INSERT INTO bun_migrations VALUES ('20261022000000');
+		INSERT INTO players (name) VALUES ('Alice');
+		INSERT INTO accounts (username,password_hash,player_id) VALUES ('alice','hash',1);`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for range 2 {
+				st, err := open(ctx, dsn)
+				if err != nil {
+					t.Fatal(err)
+				}
+				a, err := st.GetAccountByUsername(ctx, "alice")
+				st.Close()
+				if err != nil || !a.Admin || a.PlayerID != 1 || a.PasswordHash != "hash" {
+					t.Fatalf("account after upgrade: %+v, %v", a, err)
+				}
+			}
+			var reapplied int
+			if err := pool.QueryRowContext(ctx, "SELECT COUNT(*) FROM ant_migrations WHERE version='20261022000000'").Scan(&reapplied); err != nil {
+				t.Fatal(err)
+			}
+			if reapplied != 0 {
+				t.Fatal("initial migration ran again")
+			}
+		})
 	}
-	slices.Sort(names)
-	if len(slices.Compact(slices.Clone(names))) != len(names) || len(names) == 0 {
-		t.Errorf("recorded migrations = %q, want each once", names)
+}
+
+func TestAntColumnTypesUpgrade(t *testing.T) {
+	t.Parallel()
+	for _, d := range []dialect.Dialect{sqlite.Dialect, postgres.Dialect} {
+		for _, history := range []string{"ant", "bun"} {
+			t.Run(d.Name()+"/"+history, func(t *testing.T) {
+				t.Parallel()
+				testAntColumnTypesUpgrade(t, d, history)
+			})
+		}
+	}
+}
+
+func testAntColumnTypesUpgrade(t *testing.T, d dialect.Dialect, history string) {
+	t.Helper()
+	ctx := t.Context()
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	dsn := t.TempDir() + "/old.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_txlock=immediate"
+	open := NewSQLite
+	if d.Name() == "postgres" {
+		dsn = storetest.Postgres(t, "darts_o_mat_ant_types_"+history)
+		open = NewPostgres
+	}
+	db, err := ant.Open[database](ctx, d, dsn)
+	check(err)
+	t.Cleanup(func() { db.Close() })
+	const columnTypes = "20261215000000"
+	const fillStats = "20261216000000"
+	const fillColorsAndNumbers = "20261216000001"
+	cfg, err := migrationConfig(d.Name())
+	check(err)
+	cfg.Skip = []string{columnTypes, fillStats, fillColorsAndNumbers}
+	check(migrate.Up(ctx, db, cfg))
+	old := &Store{db: db}
+	alice := createAccount(t, old, "alice")
+	deleted := createAccount(t, old, "deleted")
+	_, err = ant.Raw[any](db, "UPDATE players SET color = NULL WHERE id = ?", alice.PlayerID).Exec(ctx)
+	check(err)
+	check(old.SetPlayerColor(ctx, deleted.PlayerID, "red"))
+	_, err = ant.Raw[any](db, "DELETE FROM accounts WHERE id = ?", deleted.ID).Exec(ctx)
+	check(err)
+	g := game.Game{Settings: game.Settings{
+		Mode: game.ModeX01, Legs: 1, Sets: 1, RoundLimit: 100,
+		Rules: &x01.Settings{StartScore: 501, OutMode: x01.OutModeDouble},
+	}}
+	check(old.CreateGame(ctx, &g))
+	x, y := 12.25, -3.125
+	dart := throw.Dart{GameID: g.ID, PlayerID: alice.PlayerID, X: &x, Y: &y}
+	check(old.AddDart(ctx, &dart))
+	_, err = ant.Raw[any](db, "UPDATE darts SET number = NULL WHERE id = ?", dart.ID).Exec(ctx)
+	check(err)
+	check(old.AddDart(ctx, &throw.Dart{GameID: g.ID, PlayerID: alice.PlayerID, Number: 20}))
+	const duration = 1234567890 * time.Nanosecond
+	// Use the original on-disk units and leave leg_time NULL.
+	_, err = ant.Raw[any](db, `INSERT INTO game_stats (game_id, player_id, mode, won, game_time, points)
+		VALUES (?, ?, ?, ?, ?, ?)`, g.ID, alice.PlayerID, g.Mode, true, int64(duration), 501).Exec(ctx)
+	check(err)
+	if history == "bun" {
+		_, err := db.DB().ExecContext(ctx, `CREATE TABLE bun_migrations (name VARCHAR NOT NULL);
+			INSERT INTO bun_migrations (name) SELECT version FROM ant_migrations;
+			DROP TABLE ant_migrations;`)
+		check(err)
+	} else {
+		// Ant installations may already have the types and statistics migrations recorded.
+		cfg.Skip = []string{fillColorsAndNumbers}
+		check(migrate.Up(ctx, db, cfg))
+	}
+	check(old.Close())
+
+	st, err := open(ctx, dsn)
+	check(err)
+	defer st.Close()
+	// The production startup path must be safe to repeat and record the conversion once.
+	check(migrateSchema(ctx, st.db))
+	for _, version := range []string{columnTypes, fillStats, fillColorsAndNumbers} {
+		applied, err := ant.Raw[int](st.db, "SELECT COUNT(*) FROM ant_migrations WHERE version = ?", version).First(ctx)
+		check(err)
+		if *applied != 1 {
+			t.Fatalf("migration %s recorded %d times", version, *applied)
+		}
+	}
+	a, err := st.GetAccount(ctx, alice.ID)
+	check(err)
+	if a.Username != alice.Username || !a.CreatedAt.Equal(alice.CreatedAt) || !a.Admin {
+		t.Fatalf("account after conversion: %+v", a)
+	}
+	got, err := st.GetGame(ctx, g.ID)
+	check(err)
+	if rules, ok := got.Rules.(*x01.Settings); !ok || rules.StartScore != 501 || rules.OutMode != x01.OutModeDouble {
+		t.Fatalf("X01 settings after conversion: %+v", got.Rules)
+	}
+	darts, err := st.ListDarts(ctx, g.ID)
+	check(err)
+	if len(darts) != 2 || darts[0].Number != 0 || darts[1].Number != 20 || darts[0].X == nil || darts[0].Y == nil || *darts[0].X != x || *darts[0].Y != y {
+		t.Fatalf("dart positions after conversion: %+v", darts)
+	}
+	players, err := st.GetPlayers(ctx, []int64{alice.PlayerID, deleted.PlayerID})
+	check(err)
+	if len(players) != 2 || players[0].Color != "" || players[1].Color != "red" {
+		t.Fatalf("player colors after conversion: %+v", players)
+	}
+	results, err := st.ListResults(ctx, []int64{alice.PlayerID})
+	check(err)
+	wantDuration := duration
+	if d.Name() == "postgres" {
+		wantDuration = duration.Truncate(time.Microsecond)
+	}
+	if len(results) != 1 || results[0].Points != 501 || results[0].GameTime != wantDuration {
+		t.Fatalf("results after conversion: %+v, want 501 points and %s", results, wantDuration)
+	}
+	recent, err := st.ListRecentResults(ctx, []int64{alice.PlayerID}, g.Mode, game.StandardDiscipline, 1)
+	check(err)
+	if !slices.Equal(results, recent) {
+		t.Fatalf("recent results after conversion: %+v, want %+v", recent, results)
+	}
+	if results[0].LegTime != 0 || results[0].Marks != 0 {
+		t.Fatalf("missing duration and marks should become zero: %+v", results[0])
+	}
+	if next := createAccount(t, st, "next"); next.ID <= deleted.ID {
+		t.Fatalf("account ID %d reused a deleted ID", next.ID)
 	}
 }

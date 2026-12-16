@@ -1,0 +1,1076 @@
+{
+  "format": 1,
+  "dialect": "postgres",
+  "latest": "20261216000001_fill_missing_player_colors_and_dart_numbers",
+  "tables": [
+    {
+      "name": "accounts",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "identity": true
+        },
+        {
+          "name": "username",
+          "type": "text"
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "default": "''"
+        },
+        {
+          "name": "password_hash",
+          "type": "text"
+        },
+        {
+          "name": "player_id",
+          "type": "bigint"
+        },
+        {
+          "name": "language",
+          "type": "text",
+          "default": "''"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "default": "current_timestamp"
+        },
+        {
+          "name": "admin",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "invisible",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "last_seen_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false"
+        }
+      ],
+      "primaryKey": {
+        "name": "accounts_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "uniques": [
+        {
+          "name": "accounts_player_id_key",
+          "columns": [
+            "player_id"
+          ]
+        },
+        {
+          "name": "accounts_username_key",
+          "columns": [
+            "username"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "accounts_email_key",
+          "parts": [
+            {
+              "column": "email"
+            }
+          ],
+          "unique": true,
+          "where": "email <> ''"
+        }
+      ]
+    },
+    {
+      "name": "board_tokens",
+      "columns": [
+        {
+          "name": "board_id",
+          "type": "bigint"
+        },
+        {
+          "name": "token_hash",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "default": "current_timestamp"
+        }
+      ],
+      "primaryKey": {
+        "name": "board_tokens_pkey",
+        "columns": [
+          "board_id"
+        ]
+      },
+      "uniques": [
+        {
+          "name": "board_tokens_token_hash_key",
+          "columns": [
+            "token_hash"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "boards",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "identity": true
+        },
+        {
+          "name": "account_id",
+          "type": "bigint"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "default": "current_timestamp"
+        },
+        {
+          "name": "last_used_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "warnings",
+          "type": "VARCHAR",
+          "nullable": true
+        }
+      ],
+      "primaryKey": {
+        "name": "boards_pkey",
+        "columns": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "darts",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "identity": true
+        },
+        {
+          "name": "game_id",
+          "type": "bigint"
+        },
+        {
+          "name": "number",
+          "type": "smallint"
+        },
+        {
+          "name": "segment",
+          "type": "smallint"
+        },
+        {
+          "name": "takeout",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "player_id",
+          "type": "bigint",
+          "default": "0"
+        },
+        {
+          "name": "leave",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "skip",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "x",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "y",
+          "type": "double precision",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "default": "current_timestamp"
+        }
+      ],
+      "primaryKey": {
+        "name": "darts_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "darts_game_id",
+          "parts": [
+            {
+              "column": "game_id"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "friendships",
+      "columns": [
+        {
+          "name": "requester_id",
+          "type": "bigint"
+        },
+        {
+          "name": "addressee_id",
+          "type": "bigint"
+        },
+        {
+          "name": "status",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "default": "current_timestamp"
+        }
+      ],
+      "primaryKey": {
+        "name": "friendships_pkey",
+        "columns": [
+          "requester_id",
+          "addressee_id"
+        ]
+      }
+    },
+    {
+      "name": "game_players",
+      "columns": [
+        {
+          "name": "game_id",
+          "type": "bigint"
+        },
+        {
+          "name": "player_id",
+          "type": "bigint"
+        },
+        {
+          "name": "place",
+          "type": "bigint"
+        },
+        {
+          "name": "status",
+          "type": "text"
+        },
+        {
+          "name": "board_id",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "bot_spread_um",
+          "type": "bigint",
+          "default": "0"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "default": "current_timestamp"
+        }
+      ],
+      "primaryKey": {
+        "name": "game_players_pkey",
+        "columns": [
+          "game_id",
+          "player_id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "game_players_board_id",
+          "parts": [
+            {
+              "column": "board_id"
+            }
+          ]
+        },
+        {
+          "name": "game_players_player_id",
+          "parts": [
+            {
+              "column": "player_id"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "game_settings_around_the_clock",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "identity": true
+        },
+        {
+          "name": "bull",
+          "type": "boolean"
+        },
+        {
+          "name": "multiplier_skips",
+          "type": "boolean"
+        }
+      ],
+      "primaryKey": {
+        "name": "game_settings_around_the_clock_pkey",
+        "columns": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "game_settings_cricket",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "identity": true
+        },
+        {
+          "name": "variant",
+          "type": "smallint"
+        },
+        {
+          "name": "from_ten",
+          "type": "boolean",
+          "default": "false"
+        }
+      ],
+      "primaryKey": {
+        "name": "game_settings_cricket_pkey",
+        "columns": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "game_settings_free_throw",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "identity": true
+        }
+      ],
+      "primaryKey": {
+        "name": "game_settings_free_throw_pkey",
+        "columns": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "game_settings_x01",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "identity": true
+        },
+        {
+          "name": "start_score",
+          "type": "numeric(20,0)"
+        },
+        {
+          "name": "out_mode",
+          "type": "smallint"
+        }
+      ],
+      "primaryKey": {
+        "name": "game_settings_x01_pkey",
+        "columns": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "game_stats",
+      "columns": [
+        {
+          "name": "game_id",
+          "type": "bigint"
+        },
+        {
+          "name": "player_id",
+          "type": "bigint"
+        },
+        {
+          "name": "mode",
+          "type": "text"
+        },
+        {
+          "name": "discipline",
+          "type": "text"
+        },
+        {
+          "name": "won",
+          "type": "boolean"
+        },
+        {
+          "name": "bots",
+          "type": "boolean"
+        },
+        {
+          "name": "legs",
+          "type": "bigint"
+        },
+        {
+          "name": "sets",
+          "type": "bigint"
+        },
+        {
+          "name": "best_leg",
+          "type": "bigint"
+        },
+        {
+          "name": "game_time",
+          "type": "interval"
+        },
+        {
+          "name": "leg_time",
+          "type": "interval"
+        },
+        {
+          "name": "timed_legs",
+          "type": "bigint"
+        },
+        {
+          "name": "darts",
+          "type": "bigint"
+        },
+        {
+          "name": "points",
+          "type": "numeric(20,0)"
+        },
+        {
+          "name": "highest_turn",
+          "type": "numeric(20,0)"
+        },
+        {
+          "name": "checkout",
+          "type": "numeric(20,0)"
+        },
+        {
+          "name": "turns60",
+          "type": "bigint"
+        },
+        {
+          "name": "turns100",
+          "type": "bigint"
+        },
+        {
+          "name": "turns140",
+          "type": "bigint"
+        },
+        {
+          "name": "turns170",
+          "type": "bigint"
+        },
+        {
+          "name": "turns180",
+          "type": "bigint"
+        },
+        {
+          "name": "hits",
+          "type": "bigint"
+        },
+        {
+          "name": "marks",
+          "type": "bigint"
+        }
+      ],
+      "primaryKey": {
+        "name": "game_stats_pkey",
+        "columns": [
+          "game_id",
+          "player_id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "game_stats_player_id",
+          "parts": [
+            {
+              "column": "player_id"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "games",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "identity": true
+        },
+        {
+          "name": "mode",
+          "type": "text"
+        },
+        {
+          "name": "legs",
+          "type": "bigint",
+          "default": "1"
+        },
+        {
+          "name": "sets",
+          "type": "bigint",
+          "default": "1"
+        },
+        {
+          "name": "bull_off",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "turn_seconds",
+          "type": "bigint",
+          "default": "0"
+        },
+        {
+          "name": "round_limit",
+          "type": "bigint",
+          "default": "100"
+        },
+        {
+          "name": "settings_id",
+          "type": "bigint",
+          "default": "0"
+        },
+        {
+          "name": "discipline",
+          "type": "text",
+          "default": "''"
+        },
+        {
+          "name": "seats",
+          "type": "bigint",
+          "default": "0"
+        },
+        {
+          "name": "board_only",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "bull_off_closer",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "default": "current_timestamp"
+        },
+        {
+          "name": "started_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "aborted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "tournament_id",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "tournament_match",
+          "type": "bigint",
+          "default": "0"
+        },
+        {
+          "name": "rematch_of",
+          "type": "bigint",
+          "nullable": true
+        }
+      ],
+      "primaryKey": {
+        "name": "games_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "games_rematch_of",
+          "parts": [
+            {
+              "column": "rematch_of"
+            }
+          ],
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "last_settings",
+      "columns": [
+        {
+          "name": "account_id",
+          "type": "bigint"
+        },
+        {
+          "name": "mode",
+          "type": "text"
+        },
+        {
+          "name": "settings",
+          "type": "text"
+        }
+      ],
+      "primaryKey": {
+        "name": "last_settings_pkey",
+        "columns": [
+          "account_id",
+          "mode"
+        ]
+      }
+    },
+    {
+      "name": "login_failures",
+      "columns": [
+        {
+          "name": "key",
+          "type": "text"
+        },
+        {
+          "name": "failed_at",
+          "type": "timestamptz"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "login_failures_key_failed_at",
+          "parts": [
+            {
+              "column": "key"
+            },
+            {
+              "column": "failed_at"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pages",
+      "columns": [
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "text",
+          "type": "text"
+        }
+      ],
+      "primaryKey": {
+        "name": "pages_pkey",
+        "columns": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "players",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "identity": true
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "guest_of",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "color",
+          "type": "text"
+        },
+        {
+          "name": "bot",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "primaryKey": {
+        "name": "players_pkey",
+        "columns": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "quits",
+      "columns": [
+        {
+          "name": "player_id",
+          "type": "bigint"
+        },
+        {
+          "name": "tournament",
+          "type": "boolean"
+        },
+        {
+          "name": "target_id",
+          "type": "bigint"
+        },
+        {
+          "name": "mode",
+          "type": "text"
+        },
+        {
+          "name": "discipline",
+          "type": "text"
+        }
+      ],
+      "primaryKey": {
+        "name": "quits_pkey",
+        "columns": [
+          "player_id",
+          "tournament",
+          "target_id"
+        ]
+      }
+    },
+    {
+      "name": "ratings",
+      "columns": [
+        {
+          "name": "game_id",
+          "type": "bigint"
+        },
+        {
+          "name": "rater_id",
+          "type": "bigint"
+        },
+        {
+          "name": "rated_id",
+          "type": "bigint"
+        },
+        {
+          "name": "up",
+          "type": "boolean"
+        }
+      ],
+      "primaryKey": {
+        "name": "ratings_pkey",
+        "columns": [
+          "game_id",
+          "rater_id",
+          "rated_id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "ratings_rated_id_rater_id_game_id",
+          "parts": [
+            {
+              "column": "rated_id"
+            },
+            {
+              "column": "rater_id"
+            },
+            {
+              "column": "game_id"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "server_start",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint"
+        },
+        {
+          "name": "started_at",
+          "type": "timestamptz"
+        }
+      ],
+      "primaryKey": {
+        "name": "server_start_pkey",
+        "columns": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "sessions",
+      "columns": [
+        {
+          "name": "token_hash",
+          "type": "text"
+        },
+        {
+          "name": "account_id",
+          "type": "bigint"
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz"
+        }
+      ],
+      "primaryKey": {
+        "name": "sessions_pkey",
+        "columns": [
+          "token_hash"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "sessions_expires_at",
+          "parts": [
+            {
+              "column": "expires_at"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "site_settings",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint"
+        },
+        {
+          "name": "registration",
+          "type": "boolean",
+          "default": "true"
+        },
+        {
+          "name": "captcha",
+          "type": "boolean",
+          "default": "true"
+        }
+      ],
+      "primaryKey": {
+        "name": "site_settings_pkey",
+        "columns": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "tournament_players",
+      "columns": [
+        {
+          "name": "tournament_id",
+          "type": "bigint"
+        },
+        {
+          "name": "player_id",
+          "type": "bigint"
+        },
+        {
+          "name": "place",
+          "type": "bigint"
+        },
+        {
+          "name": "status",
+          "type": "text"
+        },
+        {
+          "name": "board_id",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "left_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "default": "current_timestamp"
+        }
+      ],
+      "primaryKey": {
+        "name": "tournament_players_pkey",
+        "columns": [
+          "tournament_id",
+          "player_id"
+        ]
+      }
+    },
+    {
+      "name": "tournament_stats",
+      "columns": [
+        {
+          "name": "tournament_id",
+          "type": "bigint"
+        },
+        {
+          "name": "player_id",
+          "type": "bigint"
+        },
+        {
+          "name": "mode",
+          "type": "text"
+        },
+        {
+          "name": "discipline",
+          "type": "text"
+        },
+        {
+          "name": "won",
+          "type": "boolean"
+        }
+      ],
+      "primaryKey": {
+        "name": "tournament_stats_pkey",
+        "columns": [
+          "tournament_id",
+          "player_id"
+        ]
+      }
+    },
+    {
+      "name": "tournaments",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "identity": true
+        },
+        {
+          "name": "format",
+          "type": "text"
+        },
+        {
+          "name": "mode",
+          "type": "text"
+        },
+        {
+          "name": "legs",
+          "type": "bigint",
+          "default": "1"
+        },
+        {
+          "name": "sets",
+          "type": "bigint",
+          "default": "1"
+        },
+        {
+          "name": "bull_off",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "turn_seconds",
+          "type": "bigint",
+          "default": "0"
+        },
+        {
+          "name": "round_limit",
+          "type": "bigint",
+          "default": "100"
+        },
+        {
+          "name": "settings_id",
+          "type": "bigint",
+          "default": "0"
+        },
+        {
+          "name": "discipline",
+          "type": "text",
+          "default": "''"
+        },
+        {
+          "name": "seats",
+          "type": "bigint",
+          "default": "0"
+        },
+        {
+          "name": "board_only",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "default": "current_timestamp"
+        },
+        {
+          "name": "aborted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "started_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "primaryKey": {
+        "name": "tournaments_pkey",
+        "columns": [
+          "id"
+        ]
+      }
+    }
+  ]
+}

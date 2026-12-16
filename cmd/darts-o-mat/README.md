@@ -119,7 +119,9 @@ Instead of `-dsn` the environment variable `DARTS_O_MAT_DSN` works too, better f
 
 ## Updates
 
-The footer of every page says "Version … available" when there is a newer release. For that the server asks GitHub for the latest release when it starts and then once a day; GitHub sees the server's address and the version, nothing else. `-no-update-check` turns this off. Nothing is updated by itself: download the new version from the [release page](https://github.com/sj14/darts-o-mat/releases/latest) (or run the install line above again, or pull the new container image) and start it; the database stays as it is.
+The footer of every page says "Version … available" when there is a newer release. For that the server asks GitHub for the latest release when it starts and then once a day; GitHub sees the server's address and the version, nothing else. `-no-update-check` turns this off. Nothing is updated by itself: download the new version from the [release page](https://github.com/sj14/darts-o-mat/releases/latest) (or run the install line above again, or pull the new container image) and start it. The server updates the database on startup and keeps your data.
+
+If you run several PostgreSQL replicas, stop all old replicas and back up the database before installing the version that changes the statistics column types. Start the new replicas after the backup completes.
 
 ## Playing
 

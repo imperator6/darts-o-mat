@@ -4,8 +4,6 @@ import (
 	"context"
 	"database/sql/driver"
 	"log"
-
-	"github.com/uptrace/bun/dialect"
 )
 
 // changeLock is the key of the PostgreSQL advisory lock that orders the changes of games
@@ -17,10 +15,14 @@ const changeLock = 0x6461727473 + 1
 // connection ends, also when the process dies. It waits until the lock is free or ctx is
 // done. SQLite is one process, there it locks nothing.
 func (store *Store) Lock(ctx context.Context) (unlock func(), err error) {
-	if store.db.Dialect().Name() != dialect.PG {
+	if store.db.Dialect().Name() != "postgres" {
 		return func() {}, nil
 	}
-	conn, err := store.db.Conn(ctx)
+	return advisoryLock(ctx, store.db, changeLock)
+}
+
+func advisoryLock(ctx context.Context, db *database, key int64) (func(), error) {
+	conn, err := db.DB().Conn(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -30,12 +32,12 @@ func (store *Store) Lock(ctx context.Context) (unlock func(), err error) {
 		conn.Raw(func(any) error { return driver.ErrBadConn })
 		conn.Close()
 	}
-	if _, err := conn.ExecContext(ctx, "SELECT pg_advisory_lock(?)", changeLock); err != nil {
+	if _, err := conn.ExecContext(ctx, "SELECT pg_advisory_lock($1)", key); err != nil {
 		discard()
 		return nil, err
 	}
 	return func() {
-		if _, err := conn.ExecContext(context.Background(), "SELECT pg_advisory_unlock(?)", changeLock); err != nil {
+		if _, err := conn.ExecContext(context.Background(), "SELECT pg_advisory_unlock($1)", key); err != nil {
 			log.Printf("unlock: %v", err)
 			discard()
 			return

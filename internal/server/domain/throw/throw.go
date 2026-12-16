@@ -4,33 +4,31 @@ import (
 	"time"
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 )
 
 // Dart is an entry of a game's log, in the order it happened: a dart thrown, or the
 // darts being pulled out of the board (Takeout), which ends a turn in games played on
 // a board.
 type Dart struct {
-	bun.BaseModel `bun:"table:darts"`
-
-	ID     int64 `bun:",pk,autoincrement" json:"id"`
-	GameID int64 `bun:",notnull" json:"-"`
+	ID     int64 `json:"id"`
+	GameID int64 `json:"-"`
 	// Number is the field's number, 25 for the bull and the bullseye; for a miss the
 	// number it went beside (the lines between the numbers drawn on, from the cameras'
 	// position; 0 if unknown).
 	Number  uint8             `json:"number"`
-	Segment dartboard.Segment `bun:",notnull" json:"segment,omitempty"`
-	Takeout bool              `bun:",notnull,default:false" json:"takeout,omitempty"`
+	Segment dartboard.Segment `json:"segment,omitempty"`
+	Takeout bool              `ant:"default=false" json:"takeout,omitempty"`
 	// PlayerID is the player who threw the dart, set by the server from whose turn it was
 	// (0 for takeouts); for a Skip or Leave entry the player whose turn was skipped, or who left. Replaying a game checks
 	// that it is the player who is up.
-	PlayerID int64 `bun:",notnull,default:0" json:"player_id,omitempty"`
+	PlayerID int64 `ant:"default=0" json:"player_id,omitempty"`
 	// Leave marks the entry of the log in which the player PlayerID left the game; the
 	// others play on without them (see turn.Turn.Leave).
-	Leave bool `bun:",notnull,default:false" json:"leave,omitempty"`
+	Leave bool `ant:"default=false" json:"leave,omitempty"`
 	// Skip marks the entry of the log in which the turn of the player PlayerID was skipped
 	// because they took too long (game.Settings.TurnSeconds, see turn.Turn.Skip).
-	Skip bool `bun:",notnull,default:false" json:"skip,omitempty"`
+	Skip bool `ant:"default=false" json:"skip,omitempty"`
 	// X and Y are where the cameras saw the dart, in mm on the board (origin in the
 	// bull, Y towards the 20); nil for darts entered by hand. Correcting a dart changes
 	// its field, not its position, so a field that doesn't match the position at X/Y
@@ -39,7 +37,13 @@ type Dart struct {
 	Y *float64 `json:"y,omitempty"`
 	// CreatedAt is when the entry was made (for the cameras: when the dart was thrown).
 	// A leg, set or game lasts from its first dart to its last (turn.Span).
-	CreatedAt time.Time `bun:",nullzero,notnull,default:current_timestamp" json:"created_at,omitzero"`
+	CreatedAt time.Time `ant:"default=current_timestamp" json:"created_at,omitzero"`
+}
+
+func (Dart) Configure(b *ant.ModelBuilder[Dart]) {
+	b.Table("darts")
+	f := ant.Fields[Dart]()
+	b.Index(&f.GameID).Name("darts_game_id")
 }
 
 // IsDart reports whether the entry of a game's log is a dart, and not a takeout, a

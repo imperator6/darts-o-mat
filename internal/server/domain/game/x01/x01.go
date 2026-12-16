@@ -63,8 +63,8 @@ func (m OutMode) finishes(d throw.Dart) bool {
 }
 
 type Settings struct {
-	StartScore uint64  `bun:",notnull" json:"start_score"`
-	OutMode    OutMode `bun:",notnull" json:"out_mode"`
+	StartScore uint64  `json:"start_score"`
+	OutMode    OutMode `json:"out_mode"`
 }
 
 func (s Settings) Validate() error {

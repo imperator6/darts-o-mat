@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 )
 
 // Format is how the players meet.
@@ -38,45 +38,51 @@ const (
 // board they throw on in the matches they play, and whether they left the running
 // tournament.
 type Participant struct {
-	bun.BaseModel `bun:"table:tournament_players"`
-
-	TournamentID int64                 `bun:",pk" json:"-"`
-	PlayerID     int64                 `bun:",pk" json:"player_id"`
-	Position     int                   `bun:"place,notnull" json:"position"`
-	Status       game.InvitationStatus `bun:",notnull" json:"status"`
+	TournamentID int64                 `json:"-"`
+	PlayerID     int64                 `json:"player_id"`
+	Position     int                   `ant:"column=place" json:"position"`
+	Status       game.InvitationStatus `json:"status"`
 	BoardID      *int64                `json:"board_id,omitempty"`
 	// LeftAt is when the player left the running tournament: the others play on, and the
 	// matches of the player that weren't decided yet go to their opponents without a game
 	// (Result.Walkover). Nil while the player is in it.
-	LeftAt    *time.Time `bun:",nullzero" json:"left_at,omitempty"`
-	CreatedAt time.Time  `bun:",nullzero,notnull,default:current_timestamp" json:"-"`
+	LeftAt    *time.Time `json:"left_at,omitempty"`
+	CreatedAt time.Time  `ant:"default=current_timestamp" json:"-"`
+}
+
+func (Participant) Configure(b *ant.ModelBuilder[Participant]) {
+	b.Table("tournament_players")
+	f := ant.Fields[Participant]()
+	b.CompositeKey(ant.F(&f.TournamentID), ant.F(&f.PlayerID))
 }
 
 // Tournament holds what is needed to compute its state: the format, the settings of
 // its games and the players in the order of the draw (the seeds of the bracket).
 type Tournament struct {
-	bun.BaseModel `bun:"table:tournaments"`
-
-	ID     int64  `bun:",pk,autoincrement" json:"id"`
-	Format Format `bun:",notnull" json:"format"`
+	ID     int64  `json:"id"`
+	Format Format `json:"format"`
 	// Settings are the settings of all its games.
 	game.Settings
 	// Lobby opens the tournament for strangers, who take the seats that are left.
 	game.Lobby
 	// Participants are the players in the order of the draw; stored in a table of their
 	// own and filled in when the tournament is loaded.
-	Participants []Participant `bun:"-" json:"participants"`
-	CreatedAt    time.Time     `bun:",nullzero,notnull,default:current_timestamp" json:"created_at"`
+	Participants []Participant `ant:"-" json:"participants"`
+	CreatedAt    time.Time     `ant:"default=current_timestamp" json:"created_at"`
 	// AbortedAt is set when the tournament ended without a winner: everyone who could still
 	// win it left (State.Abandoned).
-	AbortedAt *time.Time `bun:",nullzero" json:"aborted_at,omitempty"`
+	AbortedAt *time.Time `json:"aborted_at,omitempty"`
 	// StartedAt is when the tournament started: a player started it in the lobby, or the
 	// last seat of an open one was taken. The order of the players is drawn then. Nil while
 	// it waits in the lobby.
-	StartedAt *time.Time `bun:",nullzero" json:"started_at,omitempty"`
+	StartedAt *time.Time `json:"started_at,omitempty"`
 	// CompletedAt is set once the tournament was seen completed: over, and all its games
 	// completed (State.Completed); then nothing about it can change anymore.
-	CompletedAt *time.Time `bun:",nullzero" json:"completed_at,omitempty"`
+	CompletedAt *time.Time `json:"completed_at,omitempty"`
+}
+
+func (Tournament) Configure(b *ant.ModelBuilder[Tournament]) {
+	b.Table("tournaments")
 }
 
 // PlayerIDs returns the players in the order of the draw.

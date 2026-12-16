@@ -7,7 +7,7 @@ import (
 	"slices"
 	"unicode/utf8"
 
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 )
 
 // MaxLen is the longest text of a page, in characters.
@@ -31,10 +31,13 @@ var Names = []Name{Imprint, Privacy}
 
 // Page is the text of a page, plain text. A page without text isn't shown.
 type Page struct {
-	bun.BaseModel `bun:"table:pages"`
+	Name Name
+	Text string
+}
 
-	Name Name   `bun:",pk"`
-	Text string `bun:",notnull"`
+func (Page) Configure(b *ant.ModelBuilder[Page]) {
+	b.Table("pages")
+	b.Key(&ant.Fields[Page]().Name).NotGenerated()
 }
 
 // Validate checks that the page is known and its text not too long.

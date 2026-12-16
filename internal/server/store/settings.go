@@ -9,7 +9,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 )
 
 // Every game mode keeps its settings in a table of its own, so a new mode needs a table and
@@ -24,22 +24,22 @@ import (
 type modeTable struct {
 	table string
 	// save inserts the settings of s and returns the id of their row.
-	save func(ctx context.Context, db bun.IDB, s *game.Settings) (int64, error)
+	save func(ctx context.Context, db *database, s *game.Settings) (int64, error)
 	// load fills in the settings of those that point to a row, by the row's id.
-	load func(ctx context.Context, db bun.IDB, by map[int64][]*game.Settings) error
+	load func(ctx context.Context, db *database, by map[int64][]*game.Settings) error
 }
 
 var modeTables = map[game.Mode]modeTable{
 	game.ModeX01: {
 		table: "game_settings_x01",
-		save: func(ctx context.Context, db bun.IDB, s *game.Settings) (int64, error) {
+		save: func(ctx context.Context, db *database, s *game.Settings) (int64, error) {
 			row := x01Row{Settings: *s.Rules.(*x01.Settings)}
-			_, err := db.NewInsert().Model(&row).Exec(ctx)
+			err := db.X01.Insert(ctx, &row)
 			return row.ID, err
 		},
-		load: func(ctx context.Context, db bun.IDB, by map[int64][]*game.Settings) error {
-			var rows []x01Row
-			if err := selectRows(ctx, db, &rows, by); err != nil {
+		load: func(ctx context.Context, db *database, by map[int64][]*game.Settings) error {
+			rows, err := list(ctx, db.X01.Where(ant.In(&x01Cols.ID, settingsIDs(by)...)))
+			if err != nil {
 				return err
 			}
 			for _, r := range rows {
@@ -53,14 +53,14 @@ var modeTables = map[game.Mode]modeTable{
 	},
 	game.ModeAroundTheClock: {
 		table: "game_settings_around_the_clock",
-		save: func(ctx context.Context, db bun.IDB, s *game.Settings) (int64, error) {
+		save: func(ctx context.Context, db *database, s *game.Settings) (int64, error) {
 			row := aroundTheClockRow{Settings: *s.Rules.(*aroundtheclock.Settings)}
-			_, err := db.NewInsert().Model(&row).Exec(ctx)
+			err := db.AroundTheClock.Insert(ctx, &row)
 			return row.ID, err
 		},
-		load: func(ctx context.Context, db bun.IDB, by map[int64][]*game.Settings) error {
-			var rows []aroundTheClockRow
-			if err := selectRows(ctx, db, &rows, by); err != nil {
+		load: func(ctx context.Context, db *database, by map[int64][]*game.Settings) error {
+			rows, err := list(ctx, db.AroundTheClock.Where(ant.In(&aroundTheClockCols.ID, settingsIDs(by)...)))
+			if err != nil {
 				return err
 			}
 			for _, r := range rows {
@@ -74,14 +74,14 @@ var modeTables = map[game.Mode]modeTable{
 	},
 	game.ModeCricket: {
 		table: "game_settings_cricket",
-		save: func(ctx context.Context, db bun.IDB, s *game.Settings) (int64, error) {
+		save: func(ctx context.Context, db *database, s *game.Settings) (int64, error) {
 			row := cricketRow{Settings: *s.Rules.(*cricket.Settings)}
-			_, err := db.NewInsert().Model(&row).Exec(ctx)
+			err := db.Cricket.Insert(ctx, &row)
 			return row.ID, err
 		},
-		load: func(ctx context.Context, db bun.IDB, by map[int64][]*game.Settings) error {
-			var rows []cricketRow
-			if err := selectRows(ctx, db, &rows, by); err != nil {
+		load: func(ctx context.Context, db *database, by map[int64][]*game.Settings) error {
+			rows, err := list(ctx, db.Cricket.Where(ant.In(&cricketCols.ID, settingsIDs(by)...)))
+			if err != nil {
 				return err
 			}
 			for _, r := range rows {
@@ -95,16 +95,14 @@ var modeTables = map[game.Mode]modeTable{
 	},
 	game.ModeFreeThrow: {
 		table: "game_settings_free_throw",
-		save: func(ctx context.Context, db bun.IDB, s *game.Settings) (int64, error) {
-			// A row of nothing but its id: Bun's insert of a model leaves out the id and then
-			// has no column to insert.
-			var id int64
-			err := db.NewRaw(`INSERT INTO "game_settings_free_throw" DEFAULT VALUES RETURNING "id"`).Scan(ctx, &id)
-			return id, err
+		save: func(ctx context.Context, db *database, s *game.Settings) (int64, error) {
+			row := freeThrowRow{}
+			err := db.FreeThrow.Insert(ctx, &row)
+			return row.ID, err
 		},
-		load: func(ctx context.Context, db bun.IDB, by map[int64][]*game.Settings) error {
-			var rows []freeThrowRow
-			if err := selectRows(ctx, db, &rows, by); err != nil {
+		load: func(ctx context.Context, db *database, by map[int64][]*game.Settings) error {
+			rows, err := list(ctx, db.FreeThrow.Where(ant.In(&freeThrowCols.ID, settingsIDs(by)...)))
+			if err != nil {
 				return err
 			}
 			for _, r := range rows {
@@ -120,46 +118,53 @@ var modeTables = map[game.Mode]modeTable{
 
 // The rows: the mode's own settings with an id.
 type x01Row struct {
-	bun.BaseModel `bun:"table:game_settings_x01"`
-
-	ID int64 `bun:",pk,autoincrement"`
+	ID int64
 	x01.Settings
 }
 
-type aroundTheClockRow struct {
-	bun.BaseModel `bun:"table:game_settings_around_the_clock"`
+func (x01Row) Configure(b *ant.ModelBuilder[x01Row]) {
+	b.Table("game_settings_x01")
+}
 
-	ID int64 `bun:",pk,autoincrement"`
+type aroundTheClockRow struct {
+	ID int64
 	aroundtheclock.Settings
 }
 
-type cricketRow struct {
-	bun.BaseModel `bun:"table:game_settings_cricket"`
+func (aroundTheClockRow) Configure(b *ant.ModelBuilder[aroundTheClockRow]) {
+	b.Table("game_settings_around_the_clock")
+}
 
-	ID int64 `bun:",pk,autoincrement"`
+type cricketRow struct {
+	ID int64
 	cricket.Settings
 }
 
-type freeThrowRow struct {
-	bun.BaseModel `bun:"table:game_settings_free_throw"`
+func (cricketRow) Configure(b *ant.ModelBuilder[cricketRow]) {
+	b.Table("game_settings_cricket")
+}
 
-	ID int64 `bun:",pk,autoincrement"`
+type freeThrowRow struct {
+	ID int64
 	freethrow.Settings
 }
 
-// selectRows loads the rows with the ids of by.
-func selectRows(ctx context.Context, db bun.IDB, rows any, by map[int64][]*game.Settings) error {
+func (freeThrowRow) Configure(b *ant.ModelBuilder[freeThrowRow]) {
+	b.Table("game_settings_free_throw")
+}
+
+func settingsIDs(by map[int64][]*game.Settings) []int64 {
 	ids := make([]int64, 0, len(by))
 	for id := range by {
 		ids = append(ids, id)
 	}
-	return db.NewSelect().Model(rows).Where("id IN (?)", bun.In(ids)).Scan(ctx)
+	return ids
 }
 
 // saveSettings stores the mode's settings of a new game or tournament and sets its
 // SettingsID, unless it has one already: the games of a tournament use the tournament's.
 // It sets the Discipline of the settings as well.
-func saveSettings(ctx context.Context, db bun.IDB, s *game.Settings) error {
+func saveSettings(ctx context.Context, db *database, s *game.Settings) error {
 	s.Discipline = game.DisciplineOf(s.Mode, s.Rules)
 	if s.SettingsID != 0 {
 		return nil
@@ -174,7 +179,7 @@ func saveSettings(ctx context.Context, db bun.IDB, s *game.Settings) error {
 }
 
 // loadSettings fills in the mode's settings of games or tournaments that were read.
-func loadSettings(ctx context.Context, db bun.IDB, all []*game.Settings) error {
+func loadSettings(ctx context.Context, db *database, all []*game.Settings) error {
 	byMode := map[game.Mode]map[int64][]*game.Settings{}
 	for _, s := range all {
 		if byMode[s.Mode] == nil {
@@ -203,14 +208,13 @@ func loadSettings(ctx context.Context, db bun.IDB, all []*game.Settings) error {
 
 // deleteSettings removes the row of settings whose game was deleted, unless a game or a
 // tournament still uses it (a tournament's games share its row).
-func deleteSettings(ctx context.Context, db bun.IDB, s game.Settings) error {
+func deleteSettings(ctx context.Context, db *database, s game.Settings) error {
 	table, ok := modeTables[s.Mode]
 	if !ok {
 		return fmt.Errorf("no settings table for mode %q", s.Mode)
 	}
-	_, err := db.NewDelete().TableExpr(table.table).Where("id = ?", s.SettingsID).
-		Where("NOT EXISTS (SELECT 1 FROM games WHERE mode = ? AND settings_id = ?)", s.Mode, s.SettingsID).
-		Where("NOT EXISTS (SELECT 1 FROM tournaments WHERE mode = ? AND settings_id = ?)", s.Mode, s.SettingsID).
-		Exec(ctx)
+	_, err := ant.Raw[any](db, `DELETE FROM `+table.table+` WHERE id = ?
+		AND NOT EXISTS (SELECT 1 FROM games WHERE mode = ? AND settings_id = ?)
+		AND NOT EXISTS (SELECT 1 FROM tournaments WHERE mode = ? AND settings_id = ?)`, s.SettingsID, s.Mode, s.SettingsID, s.Mode, s.SettingsID).Exec(ctx)
 	return err
 }

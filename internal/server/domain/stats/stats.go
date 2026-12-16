@@ -12,7 +12,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 )
 
 // Record is what all modes count: games, wins, won legs and sets, the best leg and
@@ -78,20 +78,18 @@ type Summary struct {
 // nothing can change anymore; the statistics add up the results instead of replaying
 // every game.
 type Result struct {
-	bun.BaseModel `bun:"table:game_stats"`
-
-	GameID   int64     `bun:",pk"`
-	PlayerID int64     `bun:",pk"`
-	Mode     game.Mode `bun:",notnull"`
+	GameID   int64
+	PlayerID int64
+	Mode     game.Mode
 	// Discipline is the game's, see game.Discipline.
-	Discipline game.Discipline `bun:",notnull,default:''"`
-	Won        bool            `bun:",notnull"`
+	Discipline game.Discipline
+	Won        bool
 	// Bots is set when a bot played in the game: the statistics show the games against
 	// bots apart from those against people (Opponents).
-	Bots    bool `bun:",notnull,default:false"`
-	Legs    int  // legs won
-	Sets    int  // sets won
-	BestLeg int  // fewest darts in a won leg, 0 without one
+	Bots    bool
+	Legs    int // legs won
+	Sets    int // sets won
+	BestLeg int // fewest darts in a won leg, 0 without one
 	// GameTime is the duration of the game (0 without times), LegTime the sum of the
 	// durations of its timed legs.
 	GameTime  time.Duration
@@ -109,6 +107,13 @@ type Result struct {
 	Hits int
 	// Cricket: marks that counted (see cricket.Stats).
 	Marks int
+}
+
+func (Result) Configure(b *ant.ModelBuilder[Result]) {
+	b.Table("game_stats")
+	f := ant.Fields[Result]()
+	b.CompositeKey(ant.F(&f.GameID), ant.F(&f.PlayerID))
+	b.Index(&f.PlayerID).Name("game_stats_player_id")
 }
 
 // Opponents narrows the statistics down to the games against people, without a bot (the
@@ -365,13 +370,17 @@ func FormWait(mode game.Mode, a, b float64) time.Duration {
 // TournamentResult is what one player got out of a tournament that is over: stored like
 // Result (table tournament_stats), once the last match is completed.
 type TournamentResult struct {
-	bun.BaseModel `bun:"table:tournament_stats"`
+	TournamentID int64
+	PlayerID     int64
+	Mode         game.Mode
+	Discipline   game.Discipline
+	Won          bool
+}
 
-	TournamentID int64           `bun:",pk"`
-	PlayerID     int64           `bun:",pk"`
-	Mode         game.Mode       `bun:",notnull"`
-	Discipline   game.Discipline `bun:",notnull,default:''"`
-	Won          bool            `bun:",notnull"`
+func (TournamentResult) Configure(b *ant.ModelBuilder[TournamentResult]) {
+	b.Table("tournament_stats")
+	f := ant.Fields[TournamentResult]()
+	b.CompositeKey(ant.F(&f.TournamentID), ant.F(&f.PlayerID))
 }
 
 // record is the part of the summary every mode counts in: X01 for any other mode.
@@ -407,13 +416,17 @@ func best(current, darts int) int {
 // for the others in it. Leaving a game of a tournament counts as leaving the tournament,
 // leaving a lobby doesn't count. Stored in the table quits when it happens.
 type Quit struct {
-	bun.BaseModel `bun:"table:quits"`
+	PlayerID   int64
+	Tournament bool // TargetID is a tournament's, else a game's
+	TargetID   int64
+	Mode       game.Mode
+	Discipline game.Discipline
+}
 
-	PlayerID   int64           `bun:",pk"`
-	Tournament bool            `bun:",pk"` // TargetID is a tournament's, else a game's
-	TargetID   int64           `bun:",pk"`
-	Mode       game.Mode       `bun:",notnull"`
-	Discipline game.Discipline `bun:",notnull,default:''"`
+func (Quit) Configure(b *ant.ModelBuilder[Quit]) {
+	b.Table("quits")
+	f := ant.Fields[Quit]()
+	b.CompositeKey(ant.F(&f.PlayerID), ant.F(&f.Tournament), ant.F(&f.TargetID))
 }
 
 // AddQuit adds a game or tournament the player left to the summary.
