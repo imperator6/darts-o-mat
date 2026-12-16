@@ -398,3 +398,29 @@ func TestSharedRoundTarget(t *testing.T) {
 		}
 	}
 }
+
+func TestCombinedTargets(t *testing.T) {
+	t.Parallel()
+	for _, settings := range []Settings{{Single: true, Hits: 1}, {Any: true, Hits: 1}} {
+		st, err := Play(settings, []int64{1}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		target := st.Players[0].Target
+		for _, segment := range []dartboard.Segment{dartboard.Inner, dartboard.Outer, dartboard.Single, dartboard.Double, dartboard.Triple, dartboard.Miss} {
+			dart := throw.Dart{Number: target.Number, Segment: segment}
+			want := segment.IsSingle() || (settings.Any && segment != dartboard.Miss)
+			if target.Hit(dart) != want {
+				t.Errorf("target %+v, segment %v: want hit %v", target, segment, want)
+			}
+			dart.Number = target.Number%20 + 1
+			if target.Hit(dart) {
+				t.Errorf("target %+v accepted another number", target)
+			}
+		}
+		aim := Aim(settings, st, 1)
+		if !target.Hit(aim) || aim.Validate() != nil {
+			t.Errorf("invalid aim %v for %+v", aim, target)
+		}
+	}
+}

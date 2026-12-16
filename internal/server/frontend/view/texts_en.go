@@ -476,7 +476,7 @@ func (textsEN) TurnLimit() string   { return "Time per turn" }
 func (textsEN) NoTurnLimit() string { return "No limit" }
 func (textsEN) QuickMatch() string  { return "Quick match" }
 func (textsEN) QuickMatchHint() string {
-	return "Plays against someone of about your strength: you join a game that waits, or wait for an opponent yourself. The longer the search takes, the bigger the difference may be. X01 501 with double out, Around the Clock with the bull at the end, segment training (all fields, 20 hits) or standard Cricket, one leg, a minute per turn."
+	return "Plays against someone of about your strength: you join a game that waits, or wait for an opponent yourself. The longer the search takes, the bigger the difference may be. X01 501 with double out, Around the Clock with the bull at the end, segment training (Inner, Outer, Double, Triple, 20 hits) or standard Cricket, one leg, a minute per turn."
 }
 func (textsEN) FindOpponent() string { return "Find an opponent" }
 func (textsEN) QuickMatchWaiting() string {
@@ -799,8 +799,10 @@ func (textsEN) ErrMatchNotStartable() string { return "This game can't be starte
 func (textsEN) SegmentTraining() string { return "Segment training" }
 
 func (textsEN) SegmentTrainingDescription() string {
-	return "Each round, everyone aims at the same randomly chosen field. Only the exact field counts. First to the chosen number of hits wins the leg."
+	return "Each round, everyone gets the same random target. Single counts either single field. Any field counts singles, doubles and triples of the chosen number. First to the chosen number of hits wins the leg."
 }
+
+func (textsEN) AnyField() string { return "Any field" }
 
 func (textsEN) Inner() string { return "Inner" }
 

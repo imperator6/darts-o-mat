@@ -99,8 +99,10 @@ templ lobbyFilter(f service.LobbyFilter) {
 				case service.SegmentTrainingFilter:
 					@filterSelect("inner", T(ctx).Inner(), string(rules.Inner), yesNoOptions(T(ctx)))
 					@filterSelect("outer", T(ctx).Outer(), string(rules.Outer), yesNoOptions(T(ctx)))
+					@filterSelect("single", T(ctx).Single(), string(rules.Single), yesNoOptions(T(ctx)))
 					@filterSelect("double", T(ctx).Double(), string(rules.Double), yesNoOptions(T(ctx)))
 					@filterSelect("triple", T(ctx).Triple(), string(rules.Triple), yesNoOptions(T(ctx)))
+					@filterSelect("any", T(ctx).AnyField(), string(rules.Any), yesNoOptions(T(ctx)))
 					@filterSelect("hits", T(ctx).HitsToWin(), filterValue(rules.Hits), hitOptions)
 				case service.CricketFilter:
 					@filterSelect("variant", T(ctx).CricketVariant(), textValue(rules.Variant), []filterOption{

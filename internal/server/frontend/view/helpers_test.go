@@ -524,7 +524,7 @@ func TestRoundLabel(t *testing.T) {
 
 func TestSegmentTrainingTarget(t *testing.T) {
 	t.Parallel()
-	for _, segment := range []dartboard.Segment{dartboard.Inner, dartboard.Outer, dartboard.Double, dartboard.Triple} {
+	for _, segment := range []dartboard.Segment{dartboard.Inner, dartboard.Outer, dartboard.Double, dartboard.Triple, dartboard.Single, dartboard.NoSegment} {
 		target := segmenttraining.Target{Number: 20, Segment: segment}
 		id := int64(1)
 		st := segmenttraining.State{State: turn.State{CurrentPlayerID: &id}, Players: []segmenttraining.PlayerState{{PlayerID: id, Target: target, Hits: 2}}}
@@ -533,9 +533,17 @@ func TestSegmentTrainingTarget(t *testing.T) {
 		if len(goals) != 1 || goals[0] != boardGoal(target) {
 			t.Fatalf("targets = %v, want %v", goals, target)
 		}
-		for _, field := range boardFields {
-			if (targetPath(goals[0]) == field.Path) != (field.Number == 20 && field.Segment == segment) {
-				t.Errorf("%v: wrong highlight for %v", segment, field)
+		path := targetPath(goals[0])
+		if segment == dartboard.NoSegment {
+			if path == "" || path != targetPath(boardGoal{Number: 20}) {
+				t.Error("expected the entire 20")
+			}
+		} else {
+			for _, field := range boardFields {
+				want := target.Hit(throw.Dart{Number: field.Number, Segment: field.Segment})
+				if strings.Contains(path, field.Path) != want {
+					t.Errorf("%v: wrong highlight for %v", segment, field)
+				}
 			}
 		}
 		lines := playerLines(textsEN{}, v, progressOf(v))
@@ -546,7 +554,11 @@ func TestSegmentTrainingTarget(t *testing.T) {
 		if err := dartInput(v, "/darts").Render(context.Background(), &b); err != nil {
 			t.Fatal(err)
 		}
-		for _, input := range []string{`type="hidden" name="segment" value="` + segment.String() + `"`, `type="hidden" name="number" value="` + strconv.Itoa(int(target.Number)) + `"`} {
+		quick := segment
+		if quick == dartboard.NoSegment {
+			quick = dartboard.Single
+		}
+		for _, input := range []string{`type="hidden" name="segment" value="` + quick.String() + `"`, `type="hidden" name="number" value="` + strconv.Itoa(int(target.Number)) + `"`} {
 			if !strings.Contains(b.String(), input) {
 				t.Errorf("missing quick hit input %s", input)
 			}

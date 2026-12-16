@@ -408,11 +408,19 @@
           "type": "boolean"
         },
         {
+          "name": "single",
+          "type": "boolean"
+        },
+        {
           "name": "double",
           "type": "boolean"
         },
         {
           "name": "triple",
+          "type": "boolean"
+        },
+        {
+          "name": "any",
           "type": "boolean"
         },
         {

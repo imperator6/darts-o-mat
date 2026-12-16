@@ -214,6 +214,10 @@ func modeName(t Texts, g game.Settings) string {
 
 func segmentName(t Texts, segment dartboard.Segment) string {
 	switch segment {
+	case dartboard.NoSegment:
+		return t.AnyField()
+	case dartboard.Single:
+		return t.Single()
 	case dartboard.Inner:
 		return t.Inner()
 	case dartboard.Outer:
@@ -296,7 +300,10 @@ func playerLines(t Texts, v service.GameView, p progress) []playerLine {
 		goal := v.Game.Rules.(*segmenttraining.Settings).Hits
 		for _, ps := range st.Players {
 			value := orDash(ps.Target.Number != 0, strconv.Itoa(int(ps.Target.Number)))
-			caption := segmentName(t, ps.Target.Segment)
+			caption := ""
+			if ps.Target.Number != 0 {
+				caption = segmentName(t, ps.Target.Segment)
+			}
 			lines = append(lines, playerLine{ps.PlayerID, ps.Sets, ps.SetLegs, value, caption, fmt.Sprintf("%d/%d", ps.Hits, goal), t.Hits(), ps.Left})
 		}
 	case cricket.State:

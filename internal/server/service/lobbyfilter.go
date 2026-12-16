@@ -87,6 +87,8 @@ func (f CricketFilter) Match(r game.Rules) bool {
 type SegmentTrainingFilter struct {
 	Inner  Choice // the inner single field
 	Outer  Choice // the outer single field
+	Single Choice
+	Any    Choice
 	Double Choice
 	Triple Choice
 	Hits   int // how many hits win a leg, 0 for any
@@ -95,6 +97,7 @@ type SegmentTrainingFilter struct {
 func (f SegmentTrainingFilter) Match(r game.Rules) bool {
 	rules, ok := r.(*segmenttraining.Settings)
 	return ok && f.Inner.matches(rules.Inner) && f.Outer.matches(rules.Outer) &&
+		f.Single.matches(rules.Single) && f.Any.matches(rules.Any) &&
 		f.Double.matches(rules.Double) && f.Triple.matches(rules.Triple) &&
 		(f.Hits == 0 || rules.Hits == f.Hits)
 }
@@ -126,6 +129,7 @@ var rulesFilters = map[game.Mode]func(url.Values) RulesFilter{
 	game.ModeSegmentTraining: func(q url.Values) RulesFilter {
 		f := SegmentTrainingFilter{
 			Inner: choiceFrom(q.Get("inner")), Outer: choiceFrom(q.Get("outer")),
+			Single: choiceFrom(q.Get("single")), Any: choiceFrom(q.Get("any")),
 			Double: choiceFrom(q.Get("double")), Triple: choiceFrom(q.Get("triple")),
 		}
 		if n, err := strconv.Atoi(q.Get("hits")); err == nil {
@@ -183,7 +187,7 @@ func (f LobbyFilter) Apply(lobbies []OpenLobby) []OpenLobby {
 // LobbyFilterFromQuery reads the filter from the query of a request: format, mode and the
 // settings of the mode (see rulesFilters: start_score and out_mode for x01, bull and
 // multiplier_skips for around_the_clock, yes or no, variant and from_ten (yes or no) for
-// cricket, inner, outer, double and triple (yes or no) and hits for segment_training),
+// cricket, inner, outer, single, double, triple and any (yes or no) and hits for segment_training),
 // legs, sets, bull_off and board_only (yes or no), and form=yes for about the
 // own strength. The settings of a mode count only with the mode, as the form shows them
 // only then. A value that means nothing is left out rather than refused, so an old link

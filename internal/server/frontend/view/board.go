@@ -114,8 +114,12 @@ func drawBoard() ([]boardField, []boardField, []boardNumber) {
 	return fields, misses, numbers
 }
 
-// targetPath outlines either one exact field, a whole number or the bull.
+// targetPath outlines one field, both singles, a whole number or the bull.
 func targetPath(goal boardGoal) string {
+	if goal.Segment == dartboard.Single {
+		return targetPath(boardGoal{Number: goal.Number, Segment: dartboard.Inner}) +
+			targetPath(boardGoal{Number: goal.Number, Segment: dartboard.Outer})
+	}
 	if goal.Segment != dartboard.NoSegment {
 		for _, field := range boardFields {
 			if field.Number == goal.Number && field.Segment == goal.Segment {

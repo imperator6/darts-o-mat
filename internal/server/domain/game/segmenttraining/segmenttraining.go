@@ -28,8 +28,10 @@ const (
 type Settings struct {
 	Inner  bool `json:"inner"`
 	Outer  bool `json:"outer"`
+	Single bool `json:"single"`
 	Double bool `json:"double"`
 	Triple bool `json:"triple"`
+	Any    bool `json:"any"`
 	Hits   int  `json:"hits"`
 }
 
@@ -42,11 +44,17 @@ func (s Settings) Segments() []dartboard.Segment {
 	if s.Outer {
 		segments = append(segments, dartboard.Outer)
 	}
+	if s.Single {
+		segments = append(segments, dartboard.Single)
+	}
 	if s.Double {
 		segments = append(segments, dartboard.Double)
 	}
 	if s.Triple {
 		segments = append(segments, dartboard.Triple)
+	}
+	if s.Any {
+		segments = append(segments, dartboard.NoSegment)
 	}
 	return segments
 }
@@ -62,15 +70,25 @@ func (s Settings) Validate() error {
 }
 
 // Target is the field drawn for a round: never a bull, a segment type that is enabled and
-// a number from 1 to 20.
+// a number from 1 to 20. NoSegment means the entire number is the target.
 type Target struct {
 	Number  uint8             `json:"number"`
 	Segment dartboard.Segment `json:"segment"`
 }
 
-// Hit reports whether the dart hit exactly the target field, number and segment.
+// Hit reports whether the dart hit the target.
 func (t Target) Hit(d throw.Dart) bool {
-	return d.Number == t.Number && d.Segment == t.Segment
+	if d.Number != t.Number {
+		return false
+	}
+	switch t.Segment {
+	case dartboard.NoSegment:
+		return d.Segment.IsSingle() || d.Segment == dartboard.Double || d.Segment == dartboard.Triple
+	case dartboard.Single:
+		return d.Segment.IsSingle()
+	default:
+		return d.Segment == t.Segment
+	}
 }
 
 // drawTarget draws the shared target deterministically from the game and round so

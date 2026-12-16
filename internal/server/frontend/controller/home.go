@@ -264,6 +264,8 @@ func gameFromForm(r *http.Request) (game.Game, error) {
 			return g, fmt.Errorf("%w: invalid hits", service.ErrInvalid)
 		}
 		g.Rules = &segmenttraining.Settings{
+			Single: r.FormValue("single") != "",
+			Any:    r.FormValue("any") != "",
 			Inner:  r.FormValue("inner") != "",
 			Outer:  r.FormValue("outer") != "",
 			Double: r.FormValue("double") != "",

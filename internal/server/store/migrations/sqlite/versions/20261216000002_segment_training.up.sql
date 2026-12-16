@@ -4,7 +4,9 @@ CREATE TABLE "game_settings_segment_training" (
     "id" integer NOT NULL CONSTRAINT "game_settings_segment_training_pkey" PRIMARY KEY AUTOINCREMENT,
     "inner" boolean NOT NULL,
     "outer" boolean NOT NULL,
+    "single" boolean NOT NULL,
     "double" boolean NOT NULL,
     "triple" boolean NOT NULL,
+    "any" boolean NOT NULL,
     "hits" integer NOT NULL
 );

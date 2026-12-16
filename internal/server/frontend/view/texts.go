@@ -355,6 +355,7 @@ type Texts interface {
 	AroundTheClockDescription() string
 	SegmentTraining() string
 	SegmentTrainingDescription() string
+	AnyField() string
 	Inner() string
 	Outer() string
 	TargetFields() string

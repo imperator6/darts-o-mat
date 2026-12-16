@@ -43,12 +43,12 @@ func TestCreateGameLeavesFirst(t *testing.T) {
 
 func TestSegmentTrainingFromForm(t *testing.T) {
 	t.Parallel()
-	r := httptest.NewRequest(http.MethodPost, "/games?mode=segment_training&inner=on&double=on&hits=15", nil)
+	r := httptest.NewRequest(http.MethodPost, "/games?mode=segment_training&inner=on&single=on&any=on&double=on&hits=15", nil)
 	g, err := gameFromForm(r)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := segmenttraining.Settings{Inner: true, Double: true, Hits: 15}
+	want := segmenttraining.Settings{Inner: true, Single: true, Any: true, Double: true, Hits: 15}
 	if got, ok := g.Rules.(*segmenttraining.Settings); !ok || *got != want {
 		t.Errorf("rules = %+v, want %+v", g.Rules, want)
 	}

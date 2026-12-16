@@ -413,11 +413,17 @@ templ newGame(m HomeModel) {
 								@checkbox("training-outer", "outer", "on", rules.Outer) {
 									{ T(ctx).Outer() }
 								}
+								@checkbox("training-single", "single", "on", rules.Single) {
+									{ T(ctx).Single() }
+								}
 								@checkbox("training-double", "double", "on", rules.Double) {
 									{ T(ctx).Double() }
 								}
 								@checkbox("training-triple", "triple", "on", rules.Triple) {
 									{ T(ctx).Triple() }
+								}
+								@checkbox("training-any", "any", "on", rules.Any) {
+									{ T(ctx).AnyField() }
 								}
 							</div>
 						}

@@ -456,7 +456,7 @@ func (textsDE) TurnLimit() string   { return "Zeit pro Zug" }
 func (textsDE) NoTurnLimit() string { return "Unbegrenzt" }
 func (textsDE) QuickMatch() string  { return "Schnelles Spiel" }
 func (textsDE) QuickMatchHint() string {
-	return "Spielt gegen jemanden, der ungefähr so stark ist wie du: Du trittst einem wartenden Spiel bei oder wartest selbst auf einen Gegner. Je länger die Suche dauert, desto größer darf der Unterschied sein. X01 501 mit Double-Out, Around the Clock mit Bull zum Schluss, Segmenttraining (alle Felder, 20 Treffer) oder Standard-Cricket, ein Leg, eine Minute pro Zug."
+	return "Spielt gegen jemanden, der ungefähr so stark ist wie du: Du trittst einem wartenden Spiel bei oder wartest selbst auf einen Gegner. Je länger die Suche dauert, desto größer darf der Unterschied sein. X01 501 mit Double-Out, Around the Clock mit Bull zum Schluss, Segmenttraining (Innen, Außen, Double, Triple, 20 Treffer) oder Standard-Cricket, ein Leg, eine Minute pro Zug."
 }
 func (textsDE) FindOpponent() string { return "Gegner suchen" }
 func (textsDE) QuickMatchWaiting() string {
@@ -774,8 +774,10 @@ func (textsDE) ErrMatchNotStartable() string {
 func (textsDE) SegmentTraining() string { return "Segmenttraining" }
 
 func (textsDE) SegmentTrainingDescription() string {
-	return "Pro Runde wird ein gemeinsames Zielfeld ausgelost. Nur das genaue Feld zählt. Wer zuerst die gewählte Trefferzahl erreicht, gewinnt das Leg."
+	return "Pro Runde wird ein gemeinsames Ziel ausgelost. Bei „Single“ zählen beide Einzelfelder, bei „Beliebig“ auch Double und Triple der ausgelosten Zahl. Wer zuerst die gewählte Trefferzahl erreicht, gewinnt das Leg."
 }
+
+func (textsDE) AnyField() string { return "Beliebig" }
 
 func (textsDE) Inner() string { return "Innen" }
 

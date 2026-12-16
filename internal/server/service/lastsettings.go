@@ -15,7 +15,7 @@ import (
 // created a game of yet: one leg without sets, bull-off and time limit, the highest round
 // limit, X01 from 501 with
 // a double to check out, around the clock with the bull at the end, standard cricket,
-// segment training with all four types and twenty hits.
+// segment training with the four exact fields and twenty hits.
 func DefaultSettings(mode game.Mode) game.Settings {
 	s := game.Settings{Mode: mode, Legs: 1, Sets: 1, RoundLimit: game.MaxRoundLimit, Rules: game.NewRules(mode)}
 	switch rules := s.Rules.(type) {
