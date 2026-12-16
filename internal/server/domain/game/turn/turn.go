@@ -103,14 +103,14 @@ func (l Log) Turn(players int) *Turn {
 	return t
 }
 
-// Replay calls dart for every dart of the log in order, except those thrown to bull
+// Replay validates each dart and calls dart for every dart of the log in order, except those thrown to bull
 // off, and handles the takeouts in between. A dart while the turn waits for the takeout
 // implies it: the darts were pulled out without a takeout in the log, e.g. in a game that
 // got a board after darts were typed in by hand (whether a game waits follows the boards
 // it has now). A dart typed in while waiting is refused before it is stored
 // (ErrWaitingForTakeout). Afterwards t.Throwers tells who threw each entry, and t.Times
 // when the game and its finished legs and sets were played.
-func (l Log) Replay(t *Turn, dart func(i int, d throw.Dart) error) error {
+func (l Log) Replay(t *Turn, dart func(throw.Dart)) error {
 	t.Throwers = make([]int, len(l.Entries))
 	legFrom, setFrom := -1, -1 // the first dart of the current leg and set
 	span := func(from int) Span {
@@ -146,14 +146,15 @@ func (l Log) Replay(t *Turn, dart func(i int, d throw.Dart) error) error {
 			return fmt.Errorf("dart %d: %w", i+1, ErrGameOver)
 		case len(l.PlayerIDs) > 0 && d.PlayerID != 0 && d.PlayerID != l.PlayerIDs[t.Player]:
 			return fmt.Errorf("dart %d: %w", i+1, ErrWrongThrower)
-		case t.BullingOff():
+		default:
 			t.Throwers[i] = t.Player
 			if err := d.Validate(); err != nil {
 				return fmt.Errorf("dart %d: %w", i+1, err)
 			}
-			t.bullOffNext(t.bull.throw(i, t.Player, d))
-		default:
-			t.Throwers[i] = t.Player
+			if t.BullingOff() {
+				t.bullOffNext(t.bull.throw(i, t.Player, d))
+				continue
+			}
 			t.legWinner, t.setWinner = nil, nil
 			if legFrom < 0 {
 				legFrom = i
@@ -161,9 +162,7 @@ func (l Log) Replay(t *Turn, dart func(i int, d throw.Dart) error) error {
 			if setFrom < 0 {
 				setFrom = i
 			}
-			if err := dart(i, d); err != nil {
-				return err
-			}
+			dart(d)
 		}
 		// A skip, leave or takeout can also end a leg. Its time ends at the last dart.
 		if legFrom >= 0 && (t.legWinner != nil || t.over) {
@@ -175,7 +174,34 @@ func (l Log) Replay(t *Turn, dart func(i int, d throw.Dart) error) error {
 			}
 		}
 	}
+	// A skip, leave or takeout can close even a one-dart visit.
+	if t.lastVisit != nil {
+		t.lastVisit.Complete = !t.Throwing()
+	}
 	return nil
+}
+
+// Visit is the history shared by all modes. Free throw has no legs or sets.
+type Visit struct {
+	PlayerID int64        `json:"player_id"`
+	Set      int          `json:"set,omitempty"`
+	Leg      int          `json:"leg,omitempty"`
+	Round    int          `json:"round"`
+	Darts    []throw.Dart `json:"darts"`
+	Complete bool         `json:"complete"`
+}
+
+// RecordDart starts a visit on the first dart. Only the last visit can still
+// be open when Replay finishes.
+func (t *Turn) RecordDart(v *Visit, playerID int64, d throw.Dart) {
+	if t.Dart == 0 {
+		*v = Visit{PlayerID: playerID, Round: t.Round, Complete: true}
+		if t.OnRoundLimit != nil {
+			v.Set, v.Leg = t.Set, t.Leg
+		}
+		t.lastVisit = v
+	}
+	v.Darts = append(v.Darts, d)
 }
 
 // afterTakeout is what happens when the darts of a finished turn are pulled out.
@@ -189,11 +215,12 @@ const (
 )
 
 type Turn struct {
-	Player int // index of the player whose turn it is; the winner once the game is over
-	Round  int // of the current leg, starts at 1
-	Dart   int // darts already thrown in this turn
-	Set    int // starts at 1; always 1 without sets
-	Leg    int // in the current set, starts at 1
+	lastVisit *Visit
+	Player    int // index of the player whose turn it is; the winner once the game is over
+	Round     int // of the current leg, starts at 1
+	Dart      int // darts already thrown in this turn
+	Set       int // starts at 1; always 1 without sets
+	Leg       int // in the current set, starts at 1
 	// Records are what each player has won so far; the modes embed them in their players.
 	Records []Record
 	// OnLegStart is called when the next leg starts, so the game mode resets the scores.

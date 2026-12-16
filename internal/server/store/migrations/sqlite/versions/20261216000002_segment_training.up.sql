@@ -2,6 +2,14 @@
 
 CREATE TABLE "game_settings_segment_training" (
     "id" integer NOT NULL CONSTRAINT "game_settings_segment_training_pkey" PRIMARY KEY AUTOINCREMENT,
+    "first" integer NOT NULL DEFAULT 0,
+    "last" integer NOT NULL DEFAULT 0,
+    "order" text NOT NULL DEFAULT '',
+    "personal" boolean NOT NULL DEFAULT false,
+    "after_hits" integer NOT NULL DEFAULT 0,
+    "bull" boolean NOT NULL DEFAULT false,
+    "all_targets" boolean NOT NULL DEFAULT false,
+    "multiplier_skips" boolean NOT NULL DEFAULT false,
     "inner" boolean NOT NULL,
     "outer" boolean NOT NULL,
     "single" boolean NOT NULL,

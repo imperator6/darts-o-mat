@@ -262,10 +262,10 @@ func TestKeypadShown(t *testing.T) {
 func TestLastTurnOf(t *testing.T) {
 	t.Parallel()
 	st := x01.State{Turns: []x01.Turn{
-		{PlayerID: 1, Round: 1, Points: 125, Complete: true},
-		{PlayerID: 2, Round: 1, Points: 0, Bust: true, Complete: true},
-		{PlayerID: 1, Round: 2, Points: 60, Complete: true},
-		{PlayerID: 2, Round: 2, Points: 20}, // still throwing
+		{Visit: turn.Visit{PlayerID: 1, Round: 1, Complete: true}, Points: 125},
+		{Visit: turn.Visit{PlayerID: 2, Round: 1, Complete: true}, Points: 0, Bust: true},
+		{Visit: turn.Visit{PlayerID: 1, Round: 2, Complete: true}, Points: 60},
+		{Visit: turn.Visit{PlayerID: 2, Round: 2}, Points: 20}, // still throwing
 	}}
 	v := service.GameView{State: st}
 	texts := textsOf(i18n.English)
@@ -383,9 +383,9 @@ func TestCricketDartsWithoutMarksMiss(t *testing.T) {
 func TestLastTurnOfCricket(t *testing.T) {
 	t.Parallel()
 	st := cricket.State{Variant: cricket.VariantStandard, Turns: []cricket.Turn{
-		{PlayerID: 1, Marks: []int{3, 1, 0}, Points: 40, Complete: true},
-		{PlayerID: 2, Marks: []int{2, 0, 0}, Complete: true},
-		{PlayerID: 1, Marks: []int{1}}, // still throwing
+		{Visit: turn.Visit{PlayerID: 1, Complete: true}, Marks: []int{3, 1, 0}, Points: 40},
+		{Visit: turn.Visit{PlayerID: 2, Complete: true}, Marks: []int{2, 0, 0}},
+		{Visit: turn.Visit{PlayerID: 1}, Marks: []int{1}}, // still throwing
 	}}
 	v := service.GameView{State: st}
 	texts := textsOf(i18n.English)

@@ -51,7 +51,7 @@ func TestNewGamePreselectsTheSettings(t *testing.T) {
 	}
 
 	training := service.DefaultSettings(game.ModeSegmentTraining)
-	want = map[string]string{"inner": "on", "outer": "on", "double": "on", "triple": "on", "hits": "20", "legs": "1", "sets": "1", "turn_seconds": "0", "round_limit": "100", "format": ""}
+	want = map[string]string{"order": "", "inner": "on", "outer": "on", "double": "on", "triple": "on", "hits": "20", "legs": "1", "sets": "1", "turn_seconds": "0", "round_limit": "100", "format": ""}
 	if got := render(training); !maps.Equal(got, want) {
 		t.Errorf("segment training: checked %v, want %v", got, want)
 	}

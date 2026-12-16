@@ -774,7 +774,7 @@ func (textsDE) ErrMatchNotStartable() string {
 func (textsDE) SegmentTraining() string { return "Segmenttraining" }
 
 func (textsDE) SegmentTrainingDescription() string {
-	return "Pro Runde wird ein gemeinsames Ziel ausgelost. Bei „Single“ zählen beide Einzelfelder, bei „Beliebig“ auch Double und Triple der ausgelosten Zahl. Wer zuerst die gewählte Trefferzahl erreicht, gewinnt das Leg."
+	return "Standardmäßig wird pro Runde ein gemeinsames Ziel ausgelost. Bei „Single“ zählen beide Einzelfelder, bei „Beliebig“ auch Double und Triple der ausgelosten Zahl. Ziele und Spielende kannst du unten anpassen."
 }
 
 func (textsDE) AnyField() string { return "Beliebig" }
@@ -786,3 +786,49 @@ func (textsDE) Outer() string { return "Außen" }
 func (textsDE) TargetFields() string { return "Zielfelder · mindestens eins auswählen" }
 
 func (textsDE) HitsToWin() string { return "Treffer zum Leggewinn" }
+
+func (textsDE) CustomTraining() string { return "Training anpassen" }
+
+func (textsDE) TrainingRange() string { return "Zahlen von / bis" }
+
+func (textsDE) TrainingStart() string { return "Kleinste Zahl" }
+
+func (textsDE) TrainingEnd() string { return "Größte Zahl" }
+
+func (textsDE) TrainingOrder() string { return "Reihenfolge der Ziele" }
+
+func (textsDE) TrainingRandom() string { return "Zufällig" }
+
+func (textsDE) TrainingUp() string { return "Aufsteigend" }
+
+func (textsDE) TrainingDown() string { return "Absteigend" }
+
+func (textsDE) TrainingPersonal() string { return "Eigene Ziele für jeden Spieler" }
+
+func (textsDE) TrainingShared() string { return "Gemeinsames Ziel" }
+
+func (textsDE) TrainingChange() string {
+	return "Ziel nach so vielen Treffern wechseln (0 = jede Runde)"
+}
+
+func (textsDE) TrainingAll() string { return "Zum Sieg jedes Ziel mindestens einmal treffen" }
+
+func (textsDE) TrainingSkips() string {
+	return "Double und Triple zählen beim Wechsel nach Treffern als 2 oder 3 Schritte. Gilt nur beim Spiel auf eine Trefferzahl."
+}
+
+func (textsDE) TrainingHint() string {
+	return "Für ein festes Feld wähle eine Feldart und zweimal dieselbe Zahl. Für Bulltraining wähle nur Bull. Bei gemeinsamen Zielen zählen alle Treffer für den Wechsel. Für deinen Sieg zählen nur deine eigenen Treffer."
+}
+
+func (textsDE) TrainingEachRound() string { return "Jede Runde" }
+
+func (textsDE) TrainingCleared() string { return "Getroffene Ziele" }
+
+func (textsDE) TrainingSwitch() string { return "Treffer pro Wechsel" }
+
+func (textsDE) ErrTrainingRange() string {
+	return "Wähle Zahlen von 1 bis 20 und gib die kleinere zuerst ein. Für eine einzelne Zahl gib sie zweimal ein."
+}
+
+func (textsDE) ErrTrainingTarget() string { return "Wähle mindestens eine Feldart oder Bull." }

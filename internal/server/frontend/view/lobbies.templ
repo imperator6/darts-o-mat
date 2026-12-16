@@ -104,6 +104,16 @@ templ lobbyFilter(f service.LobbyFilter) {
 					@filterSelect("triple", T(ctx).Triple(), string(rules.Triple), yesNoOptions(T(ctx)))
 					@filterSelect("any", T(ctx).AnyField(), string(rules.Any), yesNoOptions(T(ctx)))
 					@filterSelect("hits", T(ctx).HitsToWin(), filterValue(rules.Hits), hitOptions)
+					@filterSelect("first", T(ctx).TrainingStart(), filterValue(rules.First), numberOptions(1, 20))
+					@filterSelect("last", T(ctx).TrainingEnd(), filterValue(rules.Last), numberOptions(1, 20))
+					{{ orders := trainingOrders(T(ctx)) }}
+					{{ orders[0].Value = "random" }}
+					@filterSelect("order", T(ctx).TrainingOrder(), rules.Order, orders)
+					@filterSelect("personal", T(ctx).TrainingPersonal(), string(rules.Personal), yesNoOptions(T(ctx)))
+					@filterSelect("bull", T(ctx).Bull(), string(rules.Bull), yesNoOptions(T(ctx)))
+					@filterSelect("after_hits", T(ctx).TrainingSwitch(), rules.Change, append([]filterOption{{"round", T(ctx).TrainingEachRound()}}, numberOptions(1, 100)...))
+					@filterSelect("all_targets", T(ctx).TrainingAll(), string(rules.AllTargets), yesNoOptions(T(ctx)))
+					@filterSelect("multiplier_skips", T(ctx).FilterSkips(), string(rules.MultiplierSkips), yesNoOptions(T(ctx)))
 				case service.CricketFilter:
 					@filterSelect("variant", T(ctx).CricketVariant(), textValue(rules.Variant), []filterOption{
 						{textValue(cricket.VariantStandard), cricketVariantName(T(ctx), cricket.VariantStandard)},
@@ -159,7 +169,7 @@ templ lobbyList(m LobbiesModel) {
 			</p>
 		}
 		@panel("") {
-			switch {
+			switch  {
 				case m.Total == 0:
 					<p class="text-white/50">{ T(ctx).NoOpenGames() }</p>
 				case len(m.Lobbies) == 0:

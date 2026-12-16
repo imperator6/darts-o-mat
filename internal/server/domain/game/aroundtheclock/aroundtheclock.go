@@ -39,7 +39,7 @@ type State struct {
 }
 
 type Turn struct {
-	targets.Visit
+	targets.HitVisit
 	From   uint8 `json:"from"`   // target at the start of the turn
 	Target uint8 `json:"target"` // after this turn, 0 once finished
 }
@@ -68,8 +68,9 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 		goal++
 	}
 	rules := targets.Rules{
-		Goal: goal,
-		Target: func(progress int, _ *turn.Turn) targets.Target {
+		Goal: goal, Score: targets.Steps,
+		Target: func(pos targets.Position, _ *turn.Turn) targets.Target {
+			progress := pos.Steps
 			if progress >= goal {
 				return targets.Target{}
 			}
@@ -91,7 +92,7 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 		st.Players = append(st.Players, PlayerState{PlayerID: p.PlayerID, Record: p.Record, Stats: p.Stats, Target: p.Target.Number})
 	}
 	for i, v := range result.Turns {
-		st.Turns[i] = Turn{Visit: v.Visit, From: v.From.Number, Target: v.Target.Number}
+		st.Turns[i] = Turn{HitVisit: v.HitVisit, From: v.From.Number, Target: v.Target.Number}
 	}
 	return st, nil
 }
@@ -102,4 +103,17 @@ func advanceByMultiplier(progress int, segment dartboard.Segment) int {
 		return progress + 1
 	}
 	return min(20, progress+segment.Multiplier())
+}
+
+func (s State) PlayerCount() int { return len(s.Players) }
+func (s State) TurnCount() int   { return len(s.Turns) }
+
+func (s State) TargetPlayer(i int) (int64, targets.Target, targets.Stats) {
+	p := s.Players[i]
+	return p.PlayerID, targets.Target{Number: p.Target}, p.Stats
+}
+
+func (s State) TargetTurn(i int) targets.Turn {
+	v := s.Turns[i]
+	return targets.Turn{HitVisit: v.HitVisit, From: targets.Target{Number: v.From}, Target: targets.Target{Number: v.Target}}
 }

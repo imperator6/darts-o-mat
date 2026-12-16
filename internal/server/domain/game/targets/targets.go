@@ -3,7 +3,6 @@ package targets
 
 import (
 	"cmp"
-	"fmt"
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
@@ -14,6 +13,17 @@ import (
 type Target struct {
 	Number  uint8             `json:"number"`
 	Segment dartboard.Segment `json:"segment"`
+}
+
+// Aim chooses a valid representative hit for bots and the quick entry button.
+func (t Target) Aim() throw.Dart {
+	segment := t.Segment
+	if t.Number == dartboard.BullNumber {
+		segment = dartboard.Bull
+	} else if segment == dartboard.NoSegment {
+		segment = dartboard.Single
+	}
+	return throw.Dart{Number: t.Number, Segment: segment}
 }
 
 // Hit reports whether the dart hit the target.
@@ -41,16 +51,33 @@ type Stats struct {
 	HitRate float64 `json:"hit_rate"` // hits per dart, 0 to 1
 }
 
-// Rules describe progress within a leg. A hit always counts once in the
-// statistics, even when it advances several steps towards the goal.
+// Position selects a target independently of the score needed to win.
+type Position struct {
+	Player int // seat, zero based
+	Steps  int // personal steps towards the next target
+	Shared int // steps by all players in this leg
+}
+
+// Score determines which part of a player's progress wins the leg.
+type Score int
+
+const (
+	Hits Score = iota
+	DistinctTargets
+	Steps
+)
+
 type Rules struct {
 	Goal   int
-	Target func(progress int, t *turn.Turn) Target
-	// Advance overrides the usual one step per hit.
+	Score  Score
+	Target func(Position, *turn.Turn) Target
+	// Advance returns the next position after a hit. By default a hit moves one step.
 	Advance func(progress int, segment dartboard.Segment) int
 }
 
 type Player struct {
+	steps    int
+	seen     map[Target]bool
 	PlayerID int64
 	Progress int
 	Target   Target
@@ -58,18 +85,13 @@ type Player struct {
 	Stats Stats
 }
 
-type Visit struct {
-	PlayerID int64        `json:"player_id"`
-	Set      int          `json:"set"`
-	Leg      int          `json:"leg"` // in the set
-	Round    int          `json:"round"`
-	Darts    []throw.Dart `json:"darts"`
-	Hits     []bool       `json:"hits"` // per dart: whether it hit the target at that moment
-	Complete bool         `json:"complete"`
+type HitVisit struct {
+	turn.Visit
+	Hits []bool `json:"hits"`
 }
 
 type Turn struct {
-	Visit
+	HitVisit
 	From, Target Target
 }
 
@@ -91,15 +113,46 @@ func (s HitIndex) Hit(dartID int64) (hit, ok bool) {
 	return hit, ok
 }
 
+// recordHit returns the steps contributed to a shared target.
+func (r Rules) recordHit(p *Player, field Target, segment dartboard.Segment) int {
+	p.Stats.Hits++
+	before := p.steps
+	if r.Advance == nil {
+		p.steps++
+	} else {
+		p.steps = r.Advance(before, segment)
+	}
+	switch r.Score {
+	case Hits:
+		p.Progress++
+	case Steps:
+		p.Progress = p.steps
+	case DistinctTargets:
+		if p.seen == nil {
+			p.seen = make(map[Target]bool)
+		}
+		p.seen[field] = true
+		p.Progress = len(p.seen)
+	}
+	return p.steps - before
+}
+
 func (r Rules) PlayLog(playerIDs []int64, log turn.Log) (Results, error) {
 	st := Results{HitIndex: HitIndex{hits: make(map[int64]bool)}}
 	for _, id := range playerIDs {
 		st.Players = append(st.Players, Player{PlayerID: id})
 	}
 	t := log.Turn(len(st.Players))
+	shared := 0
+	target := func(i int) Target {
+		return r.Target(Position{Player: i, Steps: st.Players[i].steps, Shared: shared}, t)
+	}
 	t.OnLegStart = func() {
+		shared = 0
 		for i := range st.Players {
 			st.Players[i].Progress = 0
+			st.Players[i].steps = 0
+			clear(st.Players[i].seen)
 		}
 	}
 	t.OnRoundLimit = func() int {
@@ -108,52 +161,34 @@ func (r Rules) PlayLog(playerIDs []int64, log turn.Log) (Results, error) {
 		})
 	}
 	var cur *Turn
-	err := log.Replay(t, func(i int, d throw.Dart) error {
-		if err := d.Validate(); err != nil {
-			return fmt.Errorf("dart %d: %w", i+1, err)
-		}
+	err := log.Replay(t, func(d throw.Dart) {
 		p := &st.Players[t.Player]
 		if t.Dart == 0 {
-			field := r.Target(p.Progress, t)
-			st.Turns = append(st.Turns, Turn{
-				Visit: Visit{PlayerID: p.PlayerID, Set: t.Set, Leg: t.Leg, Round: t.Round},
-				From:  field, Target: field,
-			})
+			field := target(t.Player)
+			st.Turns = append(st.Turns, Turn{From: field, Target: field})
 			cur = &st.Turns[len(st.Turns)-1]
 		}
+		t.RecordDart(&cur.Visit, p.PlayerID, d)
 		hit := cur.Target.Hit(d)
-		cur.Darts = append(cur.Darts, d)
 		cur.Hits = append(cur.Hits, hit)
 		st.hits[d.ID] = hit
 		p.Stats.Darts++
 		if hit {
-			p.Stats.Hits++
-			if r.Advance == nil {
-				p.Progress++
-			} else {
-				p.Progress = r.Advance(p.Progress, d.Segment)
-			}
-			cur.Target = r.Target(p.Progress, t)
+			shared += r.recordHit(p, cur.Target, d.Segment)
+			cur.Target = target(t.Player)
 			if p.Progress >= r.Goal {
 				t.Finish()
-				return nil
+				return
 			}
 		}
 		t.Advance()
-		return nil
 	})
 	if err != nil {
 		return Results{}, err
 	}
-	// Only the turn still being thrown is open, also after a turn was cut short by a
-	// skip, by its player leaving or by a takeout.
-	for i := range st.Turns {
-		st.Turns[i].Complete = i < len(st.Turns)-1 || !t.Throwing()
-	}
-
 	for i := range st.Players {
 		p := &st.Players[i]
-		p.Target = r.Target(p.Progress, t)
+		p.Target = target(i)
 		p.Record = t.Records[i]
 		if p.Stats.Darts > 0 {
 			p.Stats.HitRate = float64(p.Stats.Hits) / float64(p.Stats.Darts)

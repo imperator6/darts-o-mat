@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/targets"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
 )
@@ -16,9 +17,15 @@ func TestSettingsValidate(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, s := range map[string]Settings{
-		"no segment": {Hits: DefaultHits},
-		"no hits":    {Outer: true},
-		"too many":   {Double: true, Hits: 101},
+		"no segment":            {Hits: DefaultHits},
+		"range reversed":        {Any: true, Hits: 10, First: 20, Last: 10},
+		"range too high":        {Any: true, Hits: 10, Last: 21},
+		"bad order":             {Any: true, Hits: 10, Order: "wrong"},
+		"negative change":       {Any: true, Hits: 10, AfterHits: -1},
+		"round skips":           {Any: true, Hits: 10, MultiplierSkips: true},
+		"skip required targets": {Any: true, AllTargets: true, MultiplierSkips: true, AfterHits: 1},
+		"no hits":               {Outer: true},
+		"too many":              {Double: true, Hits: 101},
 	} {
 		if err := s.Validate(); err == nil {
 			t.Errorf("%s: no error", name)
@@ -48,14 +55,21 @@ func TestSegments(t *testing.T) {
 
 // The target draw uses only enabled segment types and numbers 1 to 20 (never the bull),
 // covers everything enabled across turns, and is deterministic for a game and turn.
+func drawTarget(segments []dartboard.Segment, gameID int64, set, leg, round int) Target {
+	index := int(seed(gameID, set, leg, round) % uint64(len(segments)*20))
+	return Target{Number: uint8(index%20 + 1), Segment: segments[index/20]}
+}
+
 func TestTargetDraw(t *testing.T) {
 	t.Parallel()
-	segments := []dartboard.Segment{dartboard.Inner, dartboard.Outer, dartboard.Double, dartboard.Triple}
+	settings := Settings{Inner: true, Outer: true, Double: true, Triple: true, Hits: 20}
+	segments := settings.Segments()
 	seenNumbers := map[uint8]bool{}
 	seenSegments := map[dartboard.Segment]bool{}
 	for gameID := int64(1); gameID <= 200; gameID++ {
 		for round := 1; round <= 5; round++ {
-			target := drawTarget(segments, gameID, 1, 1, round)
+			selectField := settings.selector(gameID, settings.fields())
+			target := selectField(targets.Position{}, &turn.Turn{Set: 1, Leg: 1, Round: round})
 			if target.Number < 1 || target.Number > 20 {
 				t.Fatalf("target number %d out of range", target.Number)
 			}
@@ -79,7 +93,8 @@ func TestTargetDraw(t *testing.T) {
 
 	// Only the enabled segment types are drawn.
 	for gameID := int64(1); gameID <= 50; gameID++ {
-		target := drawTarget([]dartboard.Segment{dartboard.Triple}, gameID, 1, 1, 1)
+		only := Settings{Triple: true, Hits: 20}
+		target := only.selector(gameID, only.fields())(targets.Position{}, &turn.Turn{Set: 1, Leg: 1, Round: 1})
 		if target.Segment != dartboard.Triple {
 			t.Fatalf("game %d drew segment %v, want triple", gameID, target.Segment)
 		}
@@ -421,6 +436,106 @@ func TestCombinedTargets(t *testing.T) {
 		aim := Aim(settings, st, 1)
 		if !target.Hit(aim) || aim.Validate() != nil {
 			t.Errorf("invalid aim %v for %+v", aim, target)
+		}
+	}
+}
+
+func TestTrainingTargetChanges(t *testing.T) {
+	t.Parallel()
+	first := throw.Dart{Number: 10, Segment: dartboard.Single}
+	miss := throw.Dart{Segment: dartboard.Miss}
+	for _, tc := range []struct {
+		name         string
+		personal     bool
+		after        int
+		wantA, wantB uint8
+	}{
+		{"shared round", false, 0, 10, 10},
+		{"personal round", true, 0, 10, 11},
+		{"shared hit", false, 1, 11, 11},
+		{"personal hit", true, 1, 11, 10},
+	} {
+		s := Settings{First: 10, Last: 12, Any: true, Hits: 3, Order: Ascending, Personal: tc.personal, AfterHits: tc.after}
+		st := replay(t, s, turn.Log{PlayerIDs: []int64{1, 2}, Entries: []throw.Dart{first, miss, miss}})
+		a, b := st.Players[0], st.Players[1]
+		if a.Target.Number != tc.wantA || b.Target.Number != tc.wantB || a.Hits != 1 || b.Hits != 0 {
+			t.Errorf("%s: got %+v and %+v", tc.name, a, b)
+		}
+	}
+}
+
+func TestSharedHitsAndReset(t *testing.T) {
+	t.Parallel()
+	s := Settings{First: 10, Last: 12, Any: true, Hits: 2, Order: Descending, AfterHits: 2}
+	hit := throw.Dart{Number: 12, Segment: dartboard.Single}
+	miss := throw.Dart{Segment: dartboard.Miss}
+	log := turn.Log{PlayerIDs: []int64{1, 2}, Legs: 2, Entries: []throw.Dart{hit, miss, miss, hit}}
+	st := replay(t, s, log)
+	for _, p := range st.Players {
+		if p.Target.Number != 11 || p.Hits != 1 {
+			t.Fatalf("shared change after one hit each: %+v", p)
+		}
+	}
+	log.Entries = append(log.Entries, throw.Dart{Number: 11, Segment: dartboard.Single})
+	st = replay(t, s, log)
+	if st.Leg != 2 || st.Players[1].Legs != 1 {
+		t.Fatalf("expected second player to take the leg: %+v", st)
+	}
+	for _, p := range st.Players {
+		if p.Hits != 0 || p.Target.Number != 12 {
+			t.Errorf("leg did not reset: %+v", p)
+		}
+	}
+}
+
+func TestTrainingSkipsAndBull(t *testing.T) {
+	t.Parallel()
+	s := Settings{First: 18, Last: 20, Any: true, Bull: true, Hits: 2, Order: Ascending, AfterHits: 1, MultiplierSkips: true}
+	log := turn.Log{PlayerIDs: []int64{1}, Entries: []throw.Dart{{Number: 18, Segment: dartboard.Triple}}}
+	st := replay(t, s, log)
+	p := st.Players[0]
+	if p.Hits != 1 || p.Target.Number != dartboard.BullNumber || st.Turns[0].From.Number != 18 {
+		t.Fatalf("expected one hit, next target bull: %+v", st)
+	}
+	d := Aim(s, st, 1)
+	if d.Segment != dartboard.Bull {
+		t.Fatalf("bot aimed at %v", d)
+	}
+	log.Entries = append(log.Entries, d)
+	if !replay(t, s, log).GameOver {
+		t.Error("bull did not end the game")
+	}
+}
+
+func TestAllTargets(t *testing.T) {
+	t.Parallel()
+	s := Settings{First: 19, Last: 20, Triple: true, Bull: true, AllTargets: true, AfterHits: 2}
+	log := turn.Log{GameID: 42, PlayerIDs: []int64{1}}
+	seen := map[Target]bool{}
+	for i := 0; i < 5; i++ {
+		st := replay(t, s, log)
+		field := st.Players[0].Target
+		if seen[field] != (i%2 == 1) {
+			t.Fatalf("unexpected repeat at dart %d: %v", i+1, field)
+		}
+		seen[field] = true
+		log.Entries = append(log.Entries, field.Aim())
+	}
+	st := replay(t, s, log)
+	if !st.GameOver || st.Players[0].Hits != 3 || st.Players[0].Stats.Hits != 5 {
+		t.Fatalf("expected three distinct targets in five hits: %+v", st)
+	}
+}
+
+func TestFixedTraining(t *testing.T) {
+	t.Parallel()
+	for _, s := range []Settings{{Triple: true, First: 20, Last: 20, Hits: 2}, {Bull: true, Hits: 2}} {
+		log := turn.Log{PlayerIDs: []int64{1}}
+		st := replay(t, s, log)
+		d := Aim(s, st, 1)
+		log.Entries = []throw.Dart{d, d}
+		if !replay(t, s, log).GameOver {
+			t.Errorf("fixed target %v changed", d)
 		}
 	}
 }

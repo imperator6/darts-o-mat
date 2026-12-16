@@ -127,8 +127,8 @@ func TestSets(t *testing.T) {
 func TestReplay(t *testing.T) {
 	t.Parallel()
 	dart, takeout := throw.Dart{Number: 20, Segment: dartboard.Single}, throw.Dart{Takeout: true}
-	advance := func(tr *Turn) func(int, throw.Dart) error {
-		return func(int, throw.Dart) error { tr.Advance(); return nil }
+	advance := func(tr *Turn) func(throw.Dart) {
+		return func(throw.Dart) { tr.Advance() }
 	}
 
 	// The takeout after the third dart passes the turn on to the next player.
@@ -156,13 +156,13 @@ func TestBullOff(t *testing.T) {
 	bullseye := throw.Dart{Number: dartboard.BullNumber, Segment: dartboard.Bullseye}
 	bull := throw.Dart{Number: dartboard.BullNumber, Segment: dartboard.Bull}
 	miss := throw.Dart{Segment: dartboard.Miss}
-	var played []int
+	var played []throw.Dart
 	replay := func(entries ...throw.Dart) *Turn {
 		t.Helper()
 		played = nil
 		log := Log{BullOff: true, Entries: entries}
 		tr := log.Turn(3)
-		if err := log.Replay(tr, func(i int, _ throw.Dart) error { played = append(played, i); tr.Advance(); return nil }); err != nil {
+		if err := log.Replay(tr, func(d throw.Dart) { played = append(played, d); tr.Advance() }); err != nil {
 			t.Fatal(err)
 		}
 		return tr
@@ -170,7 +170,7 @@ func TestBullOff(t *testing.T) {
 
 	// Positions from the cameras: player 2 is closest and starts.
 	tr := replay(at(30, 0), at(0, 40), at(5, 5), throw.Dart{Takeout: true}, bull)
-	if tr.BullingOff() || tr.Throwers[3] != -1 || len(played) != 1 || played[0] != 4 || tr.Throwers[4] != 2 {
+	if tr.BullingOff() || tr.Throwers[3] != -1 || len(played) != 1 || played[0] != bull || tr.Throwers[4] != 2 {
 		t.Fatalf("bulling off=%v played=%v throwers=%v, want player 2 to start with entry 4", tr.BullingOff(), played, tr.Throwers)
 	}
 	// Entered by hand: the bullseye beats the bull, which beats the rest.
@@ -210,7 +210,7 @@ func TestBullOffStartsLegs(t *testing.T) {
 	miss := throw.Dart{Segment: dartboard.Miss}
 	log := Log{BullOff: true, Legs: 2, Entries: []throw.Dart{miss, bullseye}}
 	tr := log.Turn(2)
-	if err := log.Replay(tr, func(int, throw.Dart) error { return nil }); err != nil {
+	if err := log.Replay(tr, func(throw.Dart) {}); err != nil {
 		t.Fatal(err)
 	}
 	if tr.Player != 1 {
@@ -229,7 +229,7 @@ func TestBullOffCloser(t *testing.T) {
 	two := 2
 	log := Log{BullOff: true, Entries: []throw.Dart{bull, miss, bull}}
 	tr := log.Turn(3)
-	if err := log.Replay(tr, func(int, throw.Dart) error { return nil }); err != nil {
+	if err := log.Replay(tr, func(throw.Dart) {}); err != nil {
 		t.Fatal(err)
 	}
 	if got := tr.State([]int64{10, 11, 12}).BullOffTie; len(got) != 2 || got[0] != 10 || got[1] != 12 {
@@ -239,7 +239,7 @@ func TestBullOffCloser(t *testing.T) {
 	// The players decide that player 2 was closer: they start without throwing again.
 	log.BullOffCloser = &two
 	tr = log.Turn(3)
-	if err := log.Replay(tr, func(int, throw.Dart) error { return nil }); err != nil {
+	if err := log.Replay(tr, func(throw.Dart) {}); err != nil {
 		t.Fatal(err)
 	}
 	if tr.BullingOff() || tr.Player != 2 || tr.State([]int64{10, 11, 12}).BullOffTie != nil {
@@ -252,7 +252,7 @@ func TestBullOffCloser(t *testing.T) {
 func TestReplayTimes(t *testing.T) {
 	t.Parallel()
 	at := func(min int) time.Time { return time.Date(2026, 10, 16, 20, min, 0, 0, time.UTC) }
-	advance, finish := throw.Dart{Number: 1}, throw.Dart{Number: 2}
+	advance, finish := throw.Dart{Number: 1, Segment: dartboard.Single}, throw.Dart{Number: 2, Segment: dartboard.Single}
 	entry := func(d throw.Dart, min int) throw.Dart { d.CreatedAt = at(min); return d }
 	log := Log{Legs: 2, Sets: 2, Entries: []throw.Dart{
 		entry(advance, 0), entry(finish, 1), // set 1, leg 1
@@ -262,13 +262,12 @@ func TestReplayTimes(t *testing.T) {
 		{Takeout: true, CreatedAt: at(10)},
 	}}
 	tr := log.Turn(1)
-	err := log.Replay(tr, func(_ int, d throw.Dart) error {
+	err := log.Replay(tr, func(d throw.Dart) {
 		if d.Number == finish.Number {
 			tr.Finish()
 		} else {
 			tr.Advance()
 		}
-		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -363,7 +362,7 @@ func TestReplayLeaveAndThrowers(t *testing.T) {
 	dart := func(id int64) throw.Dart { return throw.Dart{PlayerID: id, Number: 1, Segment: dartboard.Single} }
 	log := Log{PlayerIDs: ids, Entries: []throw.Dart{dart(10), {PlayerID: 10, Leave: true}, dart(20)}}
 	tr := log.Turn(3)
-	if err := log.Replay(tr, func(int, throw.Dart) error { tr.Advance(); return nil }); err != nil {
+	if err := log.Replay(tr, func(throw.Dart) { tr.Advance() }); err != nil {
 		t.Fatal(err)
 	}
 	if !tr.Records[0].Left || tr.Player != 1 || tr.Dart != 1 || !slices.Equal(tr.Throwers, []int{0, -1, 1}) {
@@ -373,7 +372,7 @@ func TestReplayLeaveAndThrowers(t *testing.T) {
 	// A dart recorded for another player than the one who is up is refused.
 	log = Log{PlayerIDs: ids, Entries: []throw.Dart{dart(20)}}
 	tr = log.Turn(3)
-	if err := log.Replay(tr, func(int, throw.Dart) error { return nil }); !errors.Is(err, ErrWrongThrower) {
+	if err := log.Replay(tr, func(throw.Dart) {}); !errors.Is(err, ErrWrongThrower) {
 		t.Errorf("a dart of player 20 in the turn of 10: got %v, want ErrWrongThrower", err)
 	}
 	// Leaving a game the player isn't in, or the last two players leaving, is refused.
@@ -467,7 +466,7 @@ func TestReplaySkip(t *testing.T) {
 	dart := func(id int64) throw.Dart { return throw.Dart{PlayerID: id, Number: 1, Segment: dartboard.Single} }
 	log := Log{PlayerIDs: ids, Entries: []throw.Dart{dart(10), {PlayerID: 10, Skip: true}, {PlayerID: 20, Skip: true}, dart(30)}}
 	tr := log.Turn(3)
-	if err := log.Replay(tr, func(int, throw.Dart) error { tr.Advance(); return nil }); err != nil {
+	if err := log.Replay(tr, func(throw.Dart) { tr.Advance() }); err != nil {
 		t.Fatal(err)
 	}
 	if tr.Player != 2 || tr.Dart != 1 || !slices.Equal(tr.Throwers, []int{0, -1, -1, 2}) {
@@ -609,13 +608,12 @@ func TestRoundLimitAfterPartialTurn(t *testing.T) {
 	for _, end := range []throw.Dart{{Skip: true}, {Takeout: true}} {
 		end.CreatedAt = last.Add(time.Minute)
 		log := Log{RoundLimit: 1, Sets: 2, WaitForTakeout: true, Entries: []throw.Dart{
-			{CreatedAt: start}, {CreatedAt: last}, end,
+			{CreatedAt: start, Segment: dartboard.Miss}, {CreatedAt: last, Segment: dartboard.Miss}, end,
 		}}
 		tr := log.Turn(1)
 		tr.OnRoundLimit = func() int { return 0 }
-		err := log.Replay(tr, func(int, throw.Dart) error {
+		err := log.Replay(tr, func(throw.Dart) {
 			tr.Advance()
-			return nil
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -626,6 +624,17 @@ func TestRoundLimitAfterPartialTurn(t *testing.T) {
 		want := Span{Start: start, End: last}
 		if tr.Times.Leg(1, 1) != want || tr.Times.Set(1) != want {
 			t.Errorf("after %+v: times %+v, want leg and set from first to last dart", end, tr.Times)
+		}
+	}
+}
+
+func TestReplayValidatesBeforeScoring(t *testing.T) {
+	t.Parallel()
+	for _, bullOff := range []bool{false, true} {
+		log := Log{BullOff: bullOff, Entries: []throw.Dart{{Number: 21, Segment: dartboard.Triple}}}
+		err := log.Replay(log.Turn(2), func(throw.Dart) { t.Fatal("invalid dart reached the scorer") })
+		if !errors.Is(err, dartboard.ErrInvalid) {
+			t.Errorf("bull-off %v: got %v, want invalid dart", bullOff, err)
 		}
 	}
 }

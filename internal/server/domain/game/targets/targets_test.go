@@ -11,9 +11,9 @@ import (
 func TestProgressAndHits(t *testing.T) {
 	t.Parallel()
 	rules := Rules{
-		Goal: 4,
-		Target: func(progress int, _ *turn.Turn) Target {
-			if progress >= 3 {
+		Goal: 4, Score: Steps,
+		Target: func(pos Position, _ *turn.Turn) Target {
+			if pos.Steps >= 3 {
 				return Target{Number: dartboard.BullNumber}
 			}
 			return Target{Number: 1}

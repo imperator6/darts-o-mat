@@ -1,16 +1,15 @@
 package view
 
 import (
-	"cmp"
 	"strconv"
 	"time"
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/targets"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
@@ -288,13 +287,9 @@ templ scores(v service.GameView, errMsg string, editing *throw.Dart, adding bool
 				if len(st.Turns) > 0 {
 					@x01History(v, st)
 				}
-			case aroundtheclock.State:
-				if len(st.Turns) > 0 {
-					@aroundTheClockHistory(v, st)
-				}
-			case segmenttraining.State:
-				if len(st.Turns) > 0 {
-					@segmentTrainingHistory(v, st)
+			case targetGame:
+				if st.TurnCount()>0 {
+					@targetHistory(v, st)
 				}
 			case cricket.State:
 				if len(st.Turns) > 0 {
@@ -596,18 +591,12 @@ templ gameStats(v service.GameView) {
 								</tr>
 							}
 						</tbody>
-					case aroundtheclock.State:
+					case targetGame:
 						@hitStatsHeader()
 						<tbody class="divide-y divide-white/5">
-							for _, ps := range st.Players {
-								@hitStatsRow(v, ps.PlayerID, ps.Stats.Darts, ps.Stats.Hits, ps.Stats.HitRate)
-							}
-						</tbody>
-					case segmenttraining.State:
-						@hitStatsHeader()
-						<tbody class="divide-y divide-white/5">
-							for _, ps := range st.Players {
-								@hitStatsRow(v, ps.PlayerID, ps.Stats.Darts, ps.Stats.Hits, ps.Stats.HitRate)
+							for i:=0;i<st.PlayerCount();i++ {
+								{{ id, _, stats := st.TargetPlayer(i) }}
+								@hitStatsRow(v, id, stats.Darts, stats.Hits, stats.HitRate)
 							}
 						</tbody>
 					case cricket.State:
@@ -834,11 +823,10 @@ templ dartInput(v service.GameView, action string) {
 	if target == 0 {
 		@keypad(v, action)
 	} else {
-		{{ rules, clock := v.Game.Rules.(*aroundtheclock.Settings) }}
-		{{ skips := clock && rules.MultiplierSkips && target != dartboard.BullNumber }}
+		{{ skips := skipButtons(v.Game.Rules, goal) }}
 		<div class="flex flex-col gap-3">
 			<div class={ "grid gap-2", templ.KV("grid-cols-2", !skips), templ.KV("grid-cols-3", skips) }>
-				@quickDart(action, target, cmp.Or(goal.Segment, dartboard.Single), T(ctx).Hit(), skips, "3rem", "h-24 bg-board-green shadow-board-green/40")
+				@quickDart(action, target, goal.Aim().Segment, T(ctx).Hit(), skips, "3rem", "h-24 bg-board-green shadow-board-green/40")
 				if skips {
 					@quickDart(action, target, dartboard.Double, "D"+targetLabel(T(ctx), target), false, "1.875rem", "h-16 bg-board-green/75 shadow-board-green/30")
 					@quickDart(action, target, dartboard.Triple, "T"+targetLabel(T(ctx), target), false, "1.875rem", "h-16 bg-board-green/75 shadow-board-green/30")
@@ -1042,19 +1030,21 @@ templ targetHistoryHeader() {
 	</thead>
 }
 
-templ aroundTheClockHistory(v service.GameView, st aroundtheclock.State) {
+templ targetHistory(v service.GameView, st targetGame) {
 	@historyPanel() {
 		@targetHistoryHeader()
 		<tbody class="divide-y divide-white/5">
-			for i := len(st.Turns) - 1; i >= 0; i-- {
-				@legSeparator(v, st.Turns[i].Set, st.Turns[i].Leg, i == len(st.Turns)-1 || st.Turns[i+1].Set != st.Turns[i].Set || st.Turns[i+1].Leg != st.Turns[i].Leg, 5)
-				@aroundTheClockHistoryRow(v, st.Turns[i])
+			for i:=st.TurnCount()-1;i>=0;i-- {
+				{{ tr := st.TargetTurn(i) }}
+				@legSeparator(v, tr.Set, tr.Leg, i == st.TurnCount()-1 || st.TargetTurn(i+1).Set != tr.Set || st.TargetTurn(i+1).Leg != tr.Leg, 5)
+				@targetHistoryRow(v, tr)
 			}
 		</tbody>
 	}
 }
 
-templ aroundTheClockHistoryRow(v service.GameView, t aroundtheclock.Turn) {
+templ targetHistoryRow(v service.GameView, t targets.Turn) {
+	{{ training := v.Game.Mode == game.ModeSegmentTraining }}
 	<tr>
 		<td class="py-2 text-white/50">{ strconv.Itoa(t.Round) }</td>
 		<td class="py-2 font-semibold">{ playerName(ctx, v, t.PlayerID) }</td>
@@ -1063,39 +1053,13 @@ templ aroundTheClockHistoryRow(v service.GameView, t aroundtheclock.Turn) {
 		</td>
 		<td class="py-2 text-right">{ strconv.Itoa(countTrue(t.Hits)) }</td>
 		<td class="py-2 text-right">
-			if t.Target == 0 {
+			if t.Target.Number == 0 {
 				<span class="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-pub-950">{ T(ctx).Finished() }</span>
-			} else if t.Target != t.From {
-				<span class="text-white/40">{ targetLabel(T(ctx), t.From) } →</span> <span class="font-number text-lg font-extrabold text-emerald-300">{ targetLabel(T(ctx), t.Target) }</span>
+			} else if t.From.Number!=0 && t.Target != t.From {
+				<span class="text-white/40">{ targetName(T(ctx),t.From,training) } →</span> <span class="font-number text-lg font-extrabold text-emerald-300">{ targetName(T(ctx),t.Target,training) }</span>
 			} else {
-				{ targetLabel(T(ctx), t.Target) }
+				{ targetName(T(ctx),t.Target,training) }
 			}
-		</td>
-	</tr>
-}
-
-templ segmentTrainingHistory(v service.GameView, st segmenttraining.State) {
-	@historyPanel() {
-		@targetHistoryHeader()
-		<tbody class="divide-y divide-white/5">
-			for i := len(st.Turns) - 1; i >= 0; i-- {
-				@legSeparator(v, st.Turns[i].Set, st.Turns[i].Leg, i == len(st.Turns)-1 || st.Turns[i+1].Set != st.Turns[i].Set || st.Turns[i+1].Leg != st.Turns[i].Leg, 5)
-				@segmentTrainingHistoryRow(v, st.Turns[i])
-			}
-		</tbody>
-	}
-}
-
-templ segmentTrainingHistoryRow(v service.GameView, t segmenttraining.Turn) {
-	<tr>
-		<td class="py-2 text-white/50">{ strconv.Itoa(t.Round) }</td>
-		<td class="py-2 font-semibold">{ playerName(ctx, v, t.PlayerID) }</td>
-		<td class="py-2">
-			@turnDartsList(v, t.Darts, t.Complete)
-		</td>
-		<td class="py-2 text-right">{ strconv.Itoa(countTrue(t.Hits)) }</td>
-		<td class="py-2 text-right">
-			{ segmentName(T(ctx), t.Target.Segment) } { strconv.Itoa(int(t.Target.Number)) }
 		</td>
 	</tr>
 }

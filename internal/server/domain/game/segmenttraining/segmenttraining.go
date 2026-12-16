@@ -1,6 +1,4 @@
-// Package segmenttraining is the game mode Segment training: each round a shared field is
-// drawn from the enabled segment types on the numbers 1 to 20, and the player who first
-// hits the target the configured number of times wins the leg.
+// Package segmenttraining scores shared or personal training targets.
 package segmenttraining
 
 import (
@@ -8,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"math/rand/v2"
+	"slices"
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/targets"
@@ -26,6 +26,15 @@ const (
 // Settings are the rules of segment training: which segment types may be drawn as target
 // and how many hits win a leg.
 type Settings struct {
+	First           int    `json:"first,omitempty" ant:"default=0"`
+	Last            int    `json:"last,omitempty" ant:"default=0"`
+	Order           string `json:"order,omitempty" ant:"default=''"`
+	Personal        bool   `json:"personal,omitempty" ant:"default=false"`
+	AfterHits       int    `json:"after_hits,omitempty" ant:"default=0"`
+	Bull            bool   `json:"bull,omitempty" ant:"default=false"`
+	AllTargets      bool   `json:"all_targets,omitempty" ant:"default=false"`
+	MultiplierSkips bool   `json:"multiplier_skips,omitempty" ant:"default=false"`
+
 	Inner  bool `json:"inner"`
 	Outer  bool `json:"outer"`
 	Single bool `json:"single"`
@@ -59,11 +68,34 @@ func (s Settings) Segments() []dartboard.Segment {
 	return segments
 }
 
+// Custom reports whether the advanced options should open on the start form.
+func (s Settings) Custom() bool {
+	return s.Start() != 1 || s.End() != 20 || s.Order != "" || s.Personal || s.AfterHits != 0 || s.Bull || s.AllTargets
+}
+
+// CanSkip excludes rules where a skip would have no effect or could make
+// a required target unreachable, e.g. only doubles in an even-length cycle.
+func (s Settings) CanSkip() bool { return s.AfterHits > 0 && !s.AllTargets }
+
+var (
+	ErrRange    = errors.New("invalid training number range")
+	ErrNoTarget = errors.New("at least one target must be enabled")
+)
+
 func (s Settings) Validate() error {
-	if len(s.Segments()) == 0 {
-		return errors.New("at least one segment type must be enabled")
+	if s.First < 0 || s.Last < 0 || s.First > 20 || s.Last > 20 || s.Start() > s.End() {
+		return ErrRange
 	}
-	if s.Hits < MinHits || s.Hits > MaxHits {
+	if s.Order != "" && s.Order != Ascending && s.Order != Descending {
+		return errors.New("unknown training order")
+	}
+	if s.AfterHits < 0 || s.AfterHits > MaxHits || (s.MultiplierSkips && !s.CanSkip()) {
+		return errors.New("invalid target change")
+	}
+	if len(s.Segments()) == 0 && !s.Bull {
+		return ErrNoTarget
+	}
+	if s.Hits < 0 || s.Hits > MaxHits || (!s.AllTargets && s.Hits < MinHits) {
 		return fmt.Errorf("hits must be between %d and %d", MinHits, MaxHits)
 	}
 	return nil
@@ -71,9 +103,52 @@ func (s Settings) Validate() error {
 
 type Target = targets.Target
 
-// drawTarget draws the shared target deterministically from the game and round so
-// that replaying the same log gives the same target every time.
-func drawTarget(segments []dartboard.Segment, gameID int64, set, leg, round int) Target {
+const (
+	Ascending  = "ascending"
+	Descending = "descending"
+)
+
+// Zero values preserve the original 1–20 range for saved games.
+func (s Settings) Start() int {
+	if s.First == 0 {
+		return 1
+	}
+	return s.First
+}
+
+func (s Settings) End() int {
+	if s.Last == 0 {
+		return 20
+	}
+	return s.Last
+}
+
+func (s Settings) Goal() int {
+	if !s.AllTargets {
+		return s.Hits
+	}
+	return len(s.fields())
+}
+
+func (s Settings) fields() []Target {
+	segments := s.Segments()
+	fields := make([]Target, 0, len(segments)*(s.End()-s.Start()+1)+1)
+	for _, segment := range segments {
+		for n := s.Start(); n <= s.End(); n++ {
+			fields = append(fields, Target{Number: uint8(n), Segment: segment})
+		}
+	}
+	if s.Bull {
+		fields = append(fields, Target{Number: dartboard.BullNumber})
+	}
+	if s.Order == Descending {
+		slices.Reverse(fields)
+	}
+	return fields
+}
+
+// seed keeps the draw reproducible after undo, replays and server restarts.
+func seed(gameID int64, set, leg, round int) uint64 {
 	h := fnv.New64a()
 	var buf [8]byte
 	write := func(v int64) {
@@ -84,13 +159,49 @@ func drawTarget(segments []dartboard.Segment, gameID int64, set, leg, round int)
 	write(int64(set))
 	write(int64(leg))
 	write(int64(round))
-	index := int(h.Sum64() % uint64(len(segments)*20))
-	return Target{Number: uint8(index%20 + 1), Segment: segments[index/20]}
+	return h.Sum64()
+}
+
+// selector builds one sequence for a replay. In an all-target game a shuffled
+// cycle guarantees every field comes up before any field repeats.
+func (s Settings) selector(gameID int64, fields []Target) func(targets.Position, *turn.Turn) Target {
+	var shuffled []Target
+	var lastSet, lastLeg int
+	return func(pos targets.Position, t *turn.Turn) Target {
+		if t.BullingOff() {
+			return Target{}
+		}
+		index := t.Round - 1
+		if s.AfterHits > 0 {
+			steps := pos.Shared
+			if s.Personal {
+				steps = pos.Steps
+			}
+			index = steps / s.AfterHits
+		}
+		if s.Personal && (s.AfterHits == 0 || s.Order == "") {
+			index += pos.Player
+		}
+		if s.Order != "" {
+			return fields[index%len(fields)]
+		}
+		if !s.AllTargets {
+			draw := seed(gameID, t.Set, t.Leg, index+1)
+			return fields[draw%uint64(len(fields))]
+		}
+		if lastSet != t.Set || lastLeg != t.Leg {
+			shuffled = slices.Clone(fields)
+			rng := rand.New(rand.NewPCG(uint64(gameID), seed(gameID, t.Set, t.Leg, 0)))
+			rng.Shuffle(len(shuffled), func(i, j int) { shuffled[i], shuffled[j] = shuffled[j], shuffled[i] })
+			lastSet, lastLeg = t.Set, t.Leg
+		}
+		return shuffled[index%len(shuffled)]
+	}
 }
 
 type PlayerState struct {
 	PlayerID int64 `json:"player_id"`
-	// Target is shared by all players in the round and zero during the bull-off.
+	// Target is the next field to hit, or zero during the bull-off.
 	Target Target `json:"target"`
 	// Hits are the target hits in the current leg.
 	Hits int `json:"hits"`
@@ -109,7 +220,8 @@ type State struct {
 }
 
 type Turn struct {
-	targets.Visit
+	targets.HitVisit
+	From   Target `json:"from,omitzero"`
 	Target Target `json:"target"`
 }
 
@@ -133,15 +245,16 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 	if err := s.Validate(); err != nil {
 		return State{}, err
 	}
-	segments := s.Segments()
-	rules := targets.Rules{
-		Goal: s.Hits,
-		Target: func(_ int, t *turn.Turn) Target {
-			if t.BullingOff() {
-				return Target{}
-			}
-			return drawTarget(segments, log.GameID, t.Set, t.Leg, t.Round)
-		},
+	fields := s.fields()
+	rules := targets.Rules{Goal: s.Hits, Target: s.selector(log.GameID, fields)}
+	if s.AllTargets {
+		rules.Goal = len(fields)
+		rules.Score = targets.DistinctTargets
+	}
+	if s.MultiplierSkips {
+		rules.Advance = func(progress int, segment dartboard.Segment) int {
+			return progress + segment.Multiplier()
+		}
 	}
 	result, err := rules.PlayLog(playerIDs, log)
 	if err != nil {
@@ -152,7 +265,23 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 		st.Players = append(st.Players, PlayerState{PlayerID: p.PlayerID, Record: p.Record, Stats: p.Stats, Target: p.Target, Hits: p.Progress})
 	}
 	for i, v := range result.Turns {
-		st.Turns[i] = Turn{Visit: v.Visit, Target: v.Target}
+		st.Turns[i] = Turn{HitVisit: v.HitVisit, Target: v.Target}
+		if v.From != v.Target {
+			st.Turns[i].From = v.From
+		}
 	}
 	return st, nil
+}
+
+func (s State) PlayerCount() int { return len(s.Players) }
+func (s State) TurnCount() int   { return len(s.Turns) }
+
+func (s State) TargetPlayer(i int) (int64, targets.Target, targets.Stats) {
+	p := s.Players[i]
+	return p.PlayerID, p.Target, p.Stats
+}
+
+func (s State) TargetTurn(i int) targets.Turn {
+	v := s.Turns[i]
+	return targets.Turn(v)
 }

@@ -34,7 +34,12 @@ func TestModeSettingsTables(t *testing.T) {
 	b := create(game.Settings{Mode: game.ModeAroundTheClock, Legs: base.Legs, Sets: base.Sets, Rules: &aroundtheclock.Settings{Bull: true}})
 	c := create(game.Settings{Mode: game.ModeCricket, Legs: base.Legs, Sets: base.Sets, Rules: &cricket.Settings{Variant: cricket.VariantCutThroat, FromTen: true}})
 	d := create(game.Settings{Mode: game.ModeFreeThrow, Legs: base.Legs, Sets: base.Sets, Rules: &freethrow.Settings{}})
-	e := create(game.Settings{Mode: game.ModeSegmentTraining, Legs: base.Legs, Sets: base.Sets, Rules: &segmenttraining.Settings{Inner: true, Single: true, Any: true, Double: true, Hits: 15}})
+	training := segmenttraining.Settings{
+		Inner: true, Single: true, Any: true, Double: true, Hits: 15,
+		First: 3, Last: 17, Order: segmenttraining.Descending, Personal: true,
+		AfterHits: 2, Bull: true, MultiplierSkips: true,
+	}
+	e := create(game.Settings{Mode: game.ModeSegmentTraining, Legs: base.Legs, Sets: base.Sets, Rules: &training})
 	shared := create(a.Settings) // takes over a's row
 
 	for _, tt := range []struct {
@@ -50,7 +55,7 @@ func TestModeSettingsTables(t *testing.T) {
 		{d.ID, func(g game.Game) bool { _, ok := g.Rules.(*freethrow.Settings); return ok && g.SettingsID != 0 }},
 		{e.ID, func(g game.Game) bool {
 			r, ok := g.Rules.(*segmenttraining.Settings)
-			return ok && r.Single && r.Any && r.Inner && !r.Outer && r.Double && !r.Triple && r.Hits == 15
+			return ok && *r == training
 		}},
 		{shared.ID, func(g game.Game) bool {
 			r, ok := g.Rules.(*x01.Settings)

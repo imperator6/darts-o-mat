@@ -259,19 +259,39 @@ func gameFromForm(r *http.Request) (game.Game, error) {
 	case game.ModeFreeThrow:
 		g.Rules = &freethrow.Settings{}
 	case game.ModeSegmentTraining:
-		hits, err := strconv.Atoi(r.FormValue("hits"))
-		if err != nil {
-			return g, fmt.Errorf("%w: invalid hits", service.ErrInvalid)
+		goal := r.FormValue("hits")
+		var hits int
+		if goal != "all" {
+			n, err := strconv.Atoi(goal)
+			if err != nil {
+				return g, fmt.Errorf("%w: invalid hits", service.ErrInvalid)
+			}
+			hits = n
 		}
-		g.Rules = &segmenttraining.Settings{
-			Single: r.FormValue("single") != "",
-			Any:    r.FormValue("any") != "",
-			Inner:  r.FormValue("inner") != "",
-			Outer:  r.FormValue("outer") != "",
-			Double: r.FormValue("double") != "",
-			Triple: r.FormValue("triple") != "",
-			Hits:   hits,
+		rules := &segmenttraining.Settings{
+			Order:      r.FormValue("order"),
+			Personal:   r.FormValue("personal") != "",
+			Bull:       r.FormValue("bull") != "",
+			AllTargets: goal == "all",
+			Single:     r.FormValue("single") != "",
+			Any:        r.FormValue("any") != "",
+			Inner:      r.FormValue("inner") != "",
+			Outer:      r.FormValue("outer") != "",
+			Double:     r.FormValue("double") != "",
+			Triple:     r.FormValue("triple") != "",
+			Hits:       hits,
 		}
+		for name, dst := range map[string]*int{"first": &rules.First, "last": &rules.Last, "after_hits": &rules.AfterHits} {
+			if value := r.FormValue(name); value != "" {
+				n, err := strconv.Atoi(value)
+				if err != nil {
+					return g, fmt.Errorf("%w: invalid %s", service.ErrInvalid, name)
+				}
+				*dst = n
+			}
+		}
+		rules.MultiplierSkips = rules.CanSkip() && r.FormValue("multiplier_skips") != ""
+		g.Rules = rules
 	}
 	return g, nil
 }

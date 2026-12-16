@@ -5,8 +5,6 @@
 package freethrow
 
 import (
-	"fmt"
-
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
 )
@@ -42,10 +40,7 @@ type State struct {
 
 // Turn is one player's turn of up to three darts.
 type Turn struct {
-	PlayerID int64        `json:"player_id"`
-	Round    int          `json:"round"`
-	Darts    []throw.Dart `json:"darts"`
-	Complete bool         `json:"complete"` // false while the player still throws
+	turn.Visit
 }
 
 // Player returns the state of a player of the game.
@@ -71,29 +66,19 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 	t := log.Turn(len(st.Players))
 	var cur *Turn // the turn being thrown
 
-	err := log.Replay(t, func(i int, d throw.Dart) error {
-		if err := d.Validate(); err != nil {
-			return fmt.Errorf("dart %d: %w", i+1, err)
-		}
-
+	err := log.Replay(t, func(d throw.Dart) {
 		p := &st.Players[t.Player]
 		if t.Dart == 0 {
-			st.Turns = append(st.Turns, Turn{PlayerID: p.PlayerID, Round: t.Round})
+			st.Turns = append(st.Turns, Turn{})
 			cur = &st.Turns[len(st.Turns)-1]
 		}
+		t.RecordDart(&cur.Visit, p.PlayerID, d)
 		p.Stats.Darts++
-		cur.Darts = append(cur.Darts, d)
+
 		t.Advance()
-		return nil
 	})
 	if err != nil {
 		return State{}, err
-	}
-
-	// Only the turn still being thrown is open, also after a turn was cut short by a
-	// skip, by its player leaving or by a takeout.
-	for i := range st.Turns {
-		st.Turns[i].Complete = i < len(st.Turns)-1 || !t.Throwing()
 	}
 
 	for i := range st.Players {

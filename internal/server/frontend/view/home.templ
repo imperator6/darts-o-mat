@@ -147,7 +147,7 @@ templ recentGames(views []service.GameView) {
 					<a href={ templ.URL(gameURL(v.Game.ID, "")) } class="block rounded-2xl px-3 py-2.5 transition hover:bg-white/5">
 						<div class="flex items-center justify-between gap-2">
 							<span class="font-display text-xl font-semibold uppercase">{ modeLabel(T(ctx), v.Game.Settings) }</span>
-							switch {
+							switch  {
 								case v.Game.Aborted():
 									@statusBadge(abortedStatus(T(ctx), v.Game), "bg-white/10 text-white/50")
 								case !v.Started:
@@ -425,15 +425,20 @@ templ newGame(m HomeModel) {
 								@checkbox("training-any", "any", "on", rules.Any) {
 									{ T(ctx).AnyField() }
 								}
+								@checkbox("training-bull", "bull", "on", rules.Bull) {
+									{ T(ctx).Bull() }
+								}
 							</div>
 						}
 						@fieldset(T(ctx).HitsToWin()) {
 							<div class="flex flex-wrap gap-2">
 								for _, option := range hitOptions {
-									@choice("hits", option.Value, option.Label, option.Value == strconv.Itoa(rules.Hits))
+									@choice("hits", option.Value, option.Label, !rules.AllTargets && option.Value == strconv.Itoa(rules.Hits))
 								}
+								@choice("hits", "all", T(ctx).TrainingAll(), rules.AllTargets)
 							</div>
 						}
+						@trainingOptions(rules)
 						@commonOptions(m, T(ctx).SegmentTraining())
 					</form>
 				case game.ModeCricket:
@@ -553,4 +558,36 @@ templ Boards(user string, boards []service.BoardView, errMsg string, newToken *N
 			}
 		</div>
 	}
+}
+
+templ trainingOptions(r segmenttraining.Settings) {
+	<details open?={ r.Custom() } class="rounded-xl bg-white/5 p-4">
+		<summary class="cursor-pointer font-semibold">{ T(ctx).CustomTraining() }</summary>
+		<div class="mt-4 flex flex-col gap-4">
+			<p class="text-sm text-white/70">{ T(ctx).TrainingHint() }</p>
+			@fieldset(T(ctx).TrainingRange()) {
+				<div class="grid grid-cols-2 gap-3">
+					<input type="number" name="first" min="1" max="20" required value={ strconv.Itoa(r.Start()) } aria-label={ T(ctx).TrainingStart() } class={ inputClass }/>
+					<input type="number" name="last" min="1" max="20" required value={ strconv.Itoa(r.End()) } aria-label={ T(ctx).TrainingEnd() } class={ inputClass }/>
+				</div>
+			}
+			@fieldset(T(ctx).TrainingOrder()) {
+				<div class="flex flex-wrap gap-2">
+					for _, o := range trainingOrders(T(ctx)) {
+						@choice("order", o.Value, o.Label, r.Order == o.Value)
+					}
+				</div>
+			}
+			@checkbox("training-personal", "personal", "on", r.Personal) {
+				{ T(ctx).TrainingPersonal() }
+			}
+			<label class="flex flex-wrap items-center justify-between gap-2">
+				{ T(ctx).TrainingChange() }
+				<input type="number" name="after_hits" min="0" max="100" required value={ strconv.Itoa(r.AfterHits) } class={ inputClass, "w-24!" }/>
+			</label>
+			@checkbox("training-skips", "multiplier_skips", "on", r.MultiplierSkips) {
+				{ T(ctx).TrainingSkips() }
+			}
+		</div>
+	</details>
 }

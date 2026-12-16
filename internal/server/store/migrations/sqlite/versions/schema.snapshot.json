@@ -400,6 +400,46 @@
           "identity": true
         },
         {
+          "name": "first",
+          "type": "integer",
+          "default": "0"
+        },
+        {
+          "name": "last",
+          "type": "integer",
+          "default": "0"
+        },
+        {
+          "name": "order",
+          "type": "text",
+          "default": "''"
+        },
+        {
+          "name": "personal",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "after_hits",
+          "type": "integer",
+          "default": "0"
+        },
+        {
+          "name": "bull",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "all_targets",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "multiplier_skips",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
           "name": "inner",
           "type": "boolean"
         },

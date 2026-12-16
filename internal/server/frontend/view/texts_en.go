@@ -799,7 +799,7 @@ func (textsEN) ErrMatchNotStartable() string { return "This game can't be starte
 func (textsEN) SegmentTraining() string { return "Segment training" }
 
 func (textsEN) SegmentTrainingDescription() string {
-	return "Each round, everyone gets the same random target. Single counts either single field. Any field counts singles, doubles and triples of the chosen number. First to the chosen number of hits wins the leg."
+	return "By default, everyone gets the same random target each round. Single counts either single field. Any field counts singles, doubles and triples of the chosen number. Customize the targets and how to win below."
 }
 
 func (textsEN) AnyField() string { return "Any field" }
@@ -811,3 +811,47 @@ func (textsEN) Outer() string { return "Outer" }
 func (textsEN) TargetFields() string { return "Target fields · choose at least one" }
 
 func (textsEN) HitsToWin() string { return "Hits to win a leg" }
+
+func (textsEN) CustomTraining() string { return "Customize training" }
+
+func (textsEN) TrainingRange() string { return "Numbers from / to" }
+
+func (textsEN) TrainingStart() string { return "Lowest number" }
+
+func (textsEN) TrainingEnd() string { return "Highest number" }
+
+func (textsEN) TrainingOrder() string { return "Target order" }
+
+func (textsEN) TrainingRandom() string { return "Random" }
+
+func (textsEN) TrainingUp() string { return "Ascending" }
+
+func (textsEN) TrainingDown() string { return "Descending" }
+
+func (textsEN) TrainingPersonal() string { return "Separate targets for each player" }
+
+func (textsEN) TrainingShared() string { return "Shared target" }
+
+func (textsEN) TrainingChange() string { return "Change target after this many hits (0 = every round)" }
+
+func (textsEN) TrainingAll() string { return "Win by hitting every target at least once" }
+
+func (textsEN) TrainingSkips() string {
+	return "Count doubles and triples as 2 or 3 steps when switching after hits. Only applies when playing to a hit count."
+}
+
+func (textsEN) TrainingHint() string {
+	return "For a fixed field, choose one field type and the same number twice. For bull only, select only Bull. With shared targets, everyone’s hits move the target. Only your own hits count towards your win."
+}
+
+func (textsEN) TrainingEachRound() string { return "Each round" }
+
+func (textsEN) TrainingCleared() string { return "Targets hit" }
+
+func (textsEN) TrainingSwitch() string { return "Hits per change" }
+
+func (textsEN) ErrTrainingRange() string {
+	return "Choose numbers from 1 to 20, with the smaller number first. For a single number, enter it twice."
+}
+
+func (textsEN) ErrTrainingTarget() string { return "Choose at least one target field or Bull." }

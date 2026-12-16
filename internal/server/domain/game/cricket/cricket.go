@@ -136,14 +136,9 @@ func (s State) Hit(dartID int64) (hit, ok bool) {
 
 // Turn is one player's turn of up to three darts.
 type Turn struct {
-	PlayerID int64        `json:"player_id"`
-	Set      int          `json:"set"`
-	Leg      int          `json:"leg"` // in the set
-	Round    int          `json:"round"`
-	Darts    []throw.Dart `json:"darts"`
-	Marks    []int        `json:"marks"`    // per dart: the marks that counted, see Stats.Marks
-	Points   int          `json:"points"`   // scored in this turn, by the thrower or (cut-throat) for the opponents
-	Complete bool         `json:"complete"` // false while the player still throws
+	turn.Visit
+	Marks  []int `json:"marks"`  // per dart: the marks that counted, see Stats.Marks
+	Points int   `json:"points"` // scored in this turn, by the thrower or (cut-throat) for the opponents
 }
 
 // Play replays the darts of a game and returns the resulting state.
@@ -191,38 +186,28 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 	t.OnRoundLimit = func() int { return t.Leader(st.compareAtLimit(s.Variant)) }
 	var cur *Turn // the turn being thrown
 
-	err := log.Replay(t, func(i int, d throw.Dart) error {
-		if err := d.Validate(); err != nil {
-			return fmt.Errorf("dart %d: %w", i+1, err)
-		}
-
+	err := log.Replay(t, func(d throw.Dart) {
 		p := &st.Players[t.Player]
 		if t.Dart == 0 {
-			st.Turns = append(st.Turns, Turn{PlayerID: p.PlayerID, Set: t.Set, Leg: t.Leg, Round: t.Round})
+			st.Turns = append(st.Turns, Turn{})
 			cur = &st.Turns[len(st.Turns)-1]
 		}
+		t.RecordDart(&cur.Visit, p.PlayerID, d)
 		marks, points := st.throw(s.Variant, t, d)
 		p.Stats.Darts++
 		p.Stats.Marks += marks
-		cur.Darts, cur.Marks = append(cur.Darts, d), append(cur.Marks, marks)
+		cur.Marks = append(cur.Marks, marks)
 		st.hits[d.ID] = marks > 0
 		cur.Points += points
 
 		if winner := st.winner(s.Variant, t); winner >= 0 {
 			t.FinishFor(winner)
-			return nil
+			return
 		}
 		t.Advance()
-		return nil
 	})
 	if err != nil {
 		return State{}, err
-	}
-
-	// Only the turn still being thrown is open, also after a turn was cut short by a
-	// skip, by its player leaving or by a takeout.
-	for i := range st.Turns {
-		st.Turns[i].Complete = i < len(st.Turns)-1 || !t.Throwing()
 	}
 
 	for i := range st.Players {

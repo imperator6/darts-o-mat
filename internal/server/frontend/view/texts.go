@@ -360,6 +360,25 @@ type Texts interface {
 	Outer() string
 	TargetFields() string
 	HitsToWin() string
+	ErrTrainingRange() string
+	ErrTrainingTarget() string
+	CustomTraining() string
+	TrainingRange() string
+	TrainingStart() string
+	TrainingEnd() string
+	TrainingOrder() string
+	TrainingRandom() string
+	TrainingUp() string
+	TrainingDown() string
+	TrainingPersonal() string
+	TrainingShared() string
+	TrainingChange() string
+	TrainingAll() string
+	TrainingSkips() string
+	TrainingHint() string
+	TrainingEachRound() string
+	TrainingCleared() string
+	TrainingSwitch() string
 	CricketDescription() string
 	FreeThrowDescription() string
 	CricketVariant() string

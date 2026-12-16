@@ -6,6 +6,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/account"
 	"github.com/sj14/darts-o-mat/internal/server/domain/bot"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/page"
 	"github.com/sj14/darts-o-mat/internal/server/domain/tournament"
@@ -26,6 +27,12 @@ func errorText(t view.Texts, err error) (string, bool) {
 	}
 	if busy, ok := errors.AsType[service.PlayerBusyError](err); ok {
 		return t.ErrPlayerBusy(busy.Player), true
+	}
+	if errors.Is(err, segmenttraining.ErrRange) {
+		return t.ErrTrainingRange(), true
+	}
+	if errors.Is(err, segmenttraining.ErrNoTarget) {
+		return t.ErrTrainingTarget(), true
 	}
 	if errors.Is(err, page.ErrTooLong) {
 		return t.ErrPageTooLong(page.MaxLen), true

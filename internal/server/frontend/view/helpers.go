@@ -23,6 +23,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/targets"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
@@ -142,12 +143,47 @@ func modeLabel(t Texts, g game.Settings) string {
 	return label
 }
 
+func trainingOrders(t Texts) []filterOption {
+	return []filterOption{{"", t.TrainingRandom()}, {segmenttraining.Ascending, t.TrainingUp()}, {segmenttraining.Descending, t.TrainingDown()}}
+}
+
 func trainingDetails(t Texts, rules *segmenttraining.Settings) string {
 	var fields []string
 	for _, segment := range rules.Segments() {
 		fields = append(fields, segmentName(t, segment))
 	}
-	return fmt.Sprintf("%d %s · %s", rules.Hits, t.Hits(), strings.Join(fields, ", "))
+	if rules.Bull {
+		fields = append(fields, t.Bull())
+	}
+	goal := fmt.Sprintf("%d %s", rules.Hits, t.Hits())
+	if rules.AllTargets {
+		goal = t.TrainingAll()
+	}
+	parts := []string{goal, strings.Join(fields, ", ")}
+	if rules.Custom() {
+		if len(rules.Segments()) > 0 {
+			parts = append(parts, fmt.Sprintf("%d–%d", rules.Start(), rules.End()))
+		}
+		for _, o := range trainingOrders(t) {
+			if o.Value == rules.Order {
+				parts = append(parts, o.Label)
+			}
+		}
+		if rules.Personal {
+			parts = append(parts, t.TrainingPersonal())
+		} else {
+			parts = append(parts, t.TrainingShared())
+		}
+		if rules.AfterHits > 0 {
+			parts = append(parts, fmt.Sprintf("%s %d", t.TrainingSwitch(), rules.AfterHits))
+		} else {
+			parts = append(parts, t.TrainingEachRound())
+		}
+		if rules.MultiplierSkips {
+			parts = append(parts, t.FilterSkips())
+		}
+	}
+	return strings.Join(parts, " · ")
 }
 
 func plural(n int, one, many string) string {
@@ -231,25 +267,54 @@ func segmentName(t Texts, segment dartboard.Segment) string {
 }
 
 // A boardGoal with no segment covers the whole number.
-type boardGoal struct {
-	Number  uint8
-	Segment dartboard.Segment
+type boardGoal = targets.Target
+
+// targetGame keeps the history and statistics views independent of how each
+// mode represents its targets in the API.
+type targetGame interface {
+	game.State
+	TargetTurn(i int) targets.Turn
+	TurnCount() int
+	TargetPlayer(i int) (int64, targets.Target, targets.Stats)
+	PlayerCount() int
 }
 
 func currentTarget(v service.GameView) boardGoal {
-	switch st := v.State.(type) {
-	case aroundtheclock.State:
-		if st.CurrentPlayerID != nil {
-			p, _ := st.Player(*st.CurrentPlayerID)
-			return boardGoal{Number: p.Target}
-		}
-	case segmenttraining.State:
-		if st.CurrentPlayerID != nil && !st.BullingOff {
-			p, _ := st.Player(*st.CurrentPlayerID)
-			return boardGoal(p.Target)
+	st, ok := v.State.(targetGame)
+	if !ok {
+		return boardGoal{}
+	}
+	common := st.Common()
+	if common.CurrentPlayerID == nil || common.BullingOff {
+		return boardGoal{}
+	}
+	for i := 0; i < st.PlayerCount(); i++ {
+		id, field, _ := st.TargetPlayer(i)
+		if id == *common.CurrentPlayerID {
+			return field
 		}
 	}
 	return boardGoal{}
+}
+
+func targetName(t Texts, field targets.Target, training bool) string {
+	if !training || field.Number == dartboard.BullNumber {
+		return targetLabel(t, field.Number)
+	}
+	return segmentName(t, field.Segment) + " " + targetLabel(t, field.Number)
+}
+
+func skipButtons(r game.Rules, goal boardGoal) bool {
+	if goal.Number == dartboard.BullNumber || goal.Segment != dartboard.NoSegment {
+		return false
+	}
+	switch rules := r.(type) {
+	case *aroundtheclock.Settings:
+		return rules.MultiplierSkips
+	case *segmenttraining.Settings:
+		return rules.MultiplierSkips
+	}
+	return false
 }
 
 func gameURL(id int64, suffix string) string {
@@ -297,14 +362,19 @@ func playerLines(t Texts, v service.GameView, p progress) []playerLine {
 			lines = append(lines, playerLine{ps.PlayerID, ps.Sets, ps.SetLegs, targetLabel(t, ps.Target), t.Target(), orDash(ps.Stats.Darts > 0, t.Percent(ps.Stats.HitRate)), t.HitRate(), ps.Left})
 		}
 	case segmenttraining.State:
-		goal := v.Game.Rules.(*segmenttraining.Settings).Hits
+		rules := v.Game.Rules.(*segmenttraining.Settings)
+		goal := rules.Goal()
+		scoreLabel := t.Hits()
+		if rules.AllTargets {
+			scoreLabel = t.TrainingCleared()
+		}
 		for _, ps := range st.Players {
-			value := orDash(ps.Target.Number != 0, strconv.Itoa(int(ps.Target.Number)))
+			value := orDash(ps.Target.Number != 0, targetLabel(t, ps.Target.Number))
 			caption := ""
-			if ps.Target.Number != 0 {
+			if ps.Target.Number != 0 && ps.Target.Number != dartboard.BullNumber {
 				caption = segmentName(t, ps.Target.Segment)
 			}
-			lines = append(lines, playerLine{ps.PlayerID, ps.Sets, ps.SetLegs, value, caption, fmt.Sprintf("%d/%d", ps.Hits, goal), t.Hits(), ps.Left})
+			lines = append(lines, playerLine{ps.PlayerID, ps.Sets, ps.SetLegs, value, caption, fmt.Sprintf("%d/%d", ps.Hits, goal), scoreLabel, ps.Left})
 		}
 	case cricket.State:
 		for _, ps := range st.Players {
@@ -984,19 +1054,12 @@ func lastTurnOf(t Texts, v service.GameView, playerID int64) (lastTurn, bool) {
 			}
 			return r, true
 		}
-	case aroundtheclock.State:
-		for _, tr := range slices.Backward(st.Turns) {
-			if tr.PlayerID != playerID || !tr.Complete {
-				continue
+	case targetGame:
+		for i := st.TurnCount() - 1; i >= 0; i-- {
+			tr := st.TargetTurn(i)
+			if tr.PlayerID == playerID && tr.Complete {
+				return lastTurn{Darts: tr.Darts, Value: strconv.Itoa(countTrue(tr.Hits))}, true
 			}
-			return lastTurn{Darts: tr.Darts, Value: strconv.Itoa(countTrue(tr.Hits))}, true
-		}
-	case segmenttraining.State:
-		for _, tr := range slices.Backward(st.Turns) {
-			if tr.PlayerID != playerID || !tr.Complete {
-				continue
-			}
-			return lastTurn{Darts: tr.Darts, Value: strconv.Itoa(countTrue(tr.Hits))}, true
 		}
 	case cricket.State:
 		for _, tr := range slices.Backward(st.Turns) {

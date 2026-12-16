@@ -131,16 +131,11 @@ type State struct {
 
 // Turn is one player's turn of up to three darts.
 type Turn struct {
-	PlayerID  int64        `json:"player_id"`
-	Set       int          `json:"set"`
-	Leg       int          `json:"leg"` // in the set
-	Round     int          `json:"round"`
-	Darts     []throw.Dart `json:"darts"`
-	Points    uint64       `json:"points"`    // scored in this turn, 0 when busted
-	Remaining uint64       `json:"remaining"` // after this turn
-	Bust      bool         `json:"bust"`
-	Checkout  bool         `json:"checkout"`
-	Complete  bool         `json:"complete"` // false while the player still throws
+	turn.Visit
+	Points    uint64 `json:"points"`    // scored in this turn, 0 when busted
+	Remaining uint64 `json:"remaining"` // after this turn
+	Bust      bool   `json:"bust"`
+	Checkout  bool   `json:"checkout"`
 }
 
 // Play replays the darts of a game and returns the resulting state.
@@ -180,19 +175,15 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 	var turnStart uint64
 	var cur *Turn // the turn being thrown
 
-	err := log.Replay(t, func(i int, d throw.Dart) error {
-		if err := d.Validate(); err != nil {
-			return fmt.Errorf("dart %d: %w", i+1, err)
-		}
-
+	err := log.Replay(t, func(d throw.Dart) {
 		p := &st.Players[t.Player]
 		if t.Dart == 0 {
 			turnStart = p.Remaining
-			st.Turns = append(st.Turns, Turn{PlayerID: p.PlayerID, Set: t.Set, Leg: t.Leg, Round: t.Round})
+			st.Turns = append(st.Turns, Turn{})
 			cur = &st.Turns[len(st.Turns)-1]
 		}
+		t.RecordDart(&cur.Visit, p.PlayerID, d)
 		p.Stats.Darts++
-		cur.Darts = append(cur.Darts, d)
 
 		score := d.Score()
 		bust := score > p.Remaining ||
@@ -203,7 +194,7 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 			p.Remaining = turnStart
 			cur.Points, cur.Remaining, cur.Bust = 0, turnStart, true
 			t.End()
-			return nil
+			return
 		}
 
 		p.Remaining -= score
@@ -213,26 +204,20 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 			p.Stats.Checkout = max(p.Stats.Checkout, turnStart)
 			cur.Checkout = true
 			t.Finish()
-			return nil
+			return
 		}
 		t.Advance()
-		return nil
 	})
 	if err != nil {
 		return State{}, err
 	}
 
-	// Only the turn still being thrown is open, also after a turn was cut short by a
-	// skip, by its player leaving or by a takeout. Every finished turn counts in its
-	// player's stats, with what it scored (0 when busted).
-	for i := range st.Turns {
-		tr := &st.Turns[i]
-		tr.Complete = i < len(st.Turns)-1 || !t.Throwing()
+	// Finished visits count towards the score distribution, including busts.
+	for _, tr := range st.Turns {
 		if tr.Complete {
 			st.Players[slices.Index(playerIDs, tr.PlayerID)].Stats.addTurn(tr.Points)
 		}
 	}
-
 	for i := range st.Players {
 		p := &st.Players[i]
 		p.Record = t.Records[i]

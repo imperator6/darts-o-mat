@@ -57,3 +57,50 @@ func TestSegmentTrainingFromForm(t *testing.T) {
 		t.Errorf("invalid hits: %v", err)
 	}
 }
+
+func TestCustomTrainingFromForm(t *testing.T) {
+	t.Parallel()
+	r := httptest.NewRequest(http.MethodPost, "/games?mode=segment_training&first=15&last=20&order=descending&personal=on&after_hits=3&bull=on&any=on&hits=10&multiplier_skips=on", nil)
+	g, err := gameFromForm(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := segmenttraining.Settings{First: 15, Last: 20, Order: segmenttraining.Descending, Personal: true, AfterHits: 3, Bull: true, Any: true, Hits: 10, MultiplierSkips: true}
+	if got := *g.Rules.(*segmenttraining.Settings); got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestTrainingGameAndUndo(t *testing.T) {
+	t.Parallel()
+	site := newBotSite(t)
+	form := url.Values{"mode": {"segment_training"}, "first": {"19"}, "last": {"20"}, "order": {"ascending"}, "after_hits": {"1"}, "triple": {"on"}, "hits": {"all"}, "leave_game": {strconv.FormatInt(site.gameID, 10)}}
+	w := site.do("POST", "/games", form)
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("create training: %d", w.Code)
+	}
+	path := w.Header().Get("Location")
+	if start := site.do("POST", path+"/start", nil); start.Code != http.StatusSeeOther {
+		t.Fatalf("start training: %d", start.Code)
+	}
+	id, err := strconv.ParseInt(strings.TrimPrefix(path, "/games/"), 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(w *httptest.ResponseRecorder, number uint8, hits int) {
+		t.Helper()
+		if w.Code != http.StatusOK {
+			t.Fatalf("board status %d", w.Code)
+		}
+		v, err := site.svc.Game(t.Context(), site.acc, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := v.State.(segmenttraining.State).Players[0]
+		if p.Target.Number != number || p.Hits != hits {
+			t.Fatalf("got %+v, want target %d and %d hits", p, number, hits)
+		}
+	}
+	check(site.do("POST", path+"/darts", url.Values{"number": {"19"}, "segment": {"triple"}}), 20, 1)
+	check(site.do("POST", path+"/undo", nil), 19, 0)
+}

@@ -136,3 +136,21 @@ func TestLobbyFilterFromQuery(t *testing.T) {
 		t.Errorf("settings of a mode without the mode made a filter: %+v", got)
 	}
 }
+
+func TestCustomTrainingFilter(t *testing.T) {
+	t.Parallel()
+	rules := &segmenttraining.Settings{First: 10, Last: 15, Double: true, Bull: true, Order: segmenttraining.Ascending, Personal: true, AfterHits: 2, AllTargets: true, Hits: 10}
+	lobby := lobbyOf(game.Settings{Mode: game.ModeSegmentTraining, Rules: rules}, false, "")
+	q := url.Values{"mode": {"segment_training"}, "order": {"ascending"}, "first": {"10"}, "last": {"15"}, "personal": {"yes"}, "bull": {"yes"}, "all_targets": {"yes"}, "after_hits": {"2"}}
+	if !LobbyFilterFromQuery(q).Match(lobby) {
+		t.Fatal("matching training was excluded")
+	}
+	for key, other := range map[string]string{"first": "11", "last": "18", "after_hits": "round", "order": "random", "personal": "no", "all_targets": "no", "bull": "no", "hits": "10", "multiplier_skips": "yes"} {
+		before := q.Get(key)
+		q.Set(key, other)
+		if LobbyFilterFromQuery(q).Match(lobby) {
+			t.Errorf("matched %s=%s", key, other)
+		}
+		q.Set(key, before)
+	}
+}

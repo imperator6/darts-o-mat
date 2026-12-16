@@ -85,6 +85,11 @@ func (f CricketFilter) Match(r game.Rules) bool {
 
 // SegmentTrainingFilter narrows down the settings of segment training.
 type SegmentTrainingFilter struct {
+	Personal, Bull, AllTargets, MultiplierSkips Choice
+	First, Last                                 int
+	Order                                       string
+	Change                                      string // "round" or the number of hits
+
 	Inner  Choice // the inner single field
 	Outer  Choice // the outer single field
 	Single Choice
@@ -96,10 +101,25 @@ type SegmentTrainingFilter struct {
 
 func (f SegmentTrainingFilter) Match(r game.Rules) bool {
 	rules, ok := r.(*segmenttraining.Settings)
-	return ok && f.Inner.matches(rules.Inner) && f.Outer.matches(rules.Outer) &&
+	if !ok {
+		return false
+	}
+	order := rules.Order
+	if order == "" {
+		order = "random"
+	}
+	change := "round"
+	if rules.AfterHits > 0 {
+		change = strconv.Itoa(rules.AfterHits)
+	}
+	return (f.First == 0 || f.First == rules.Start()) && (f.Last == 0 || f.Last == rules.End()) &&
+		(f.Order == "" || f.Order == order) && (f.Change == "" || f.Change == change) &&
+		f.Personal.matches(rules.Personal) && f.Bull.matches(rules.Bull) &&
+		f.AllTargets.matches(rules.AllTargets) && f.MultiplierSkips.matches(rules.MultiplierSkips) &&
+		f.Inner.matches(rules.Inner) && f.Outer.matches(rules.Outer) &&
 		f.Single.matches(rules.Single) && f.Any.matches(rules.Any) &&
 		f.Double.matches(rules.Double) && f.Triple.matches(rules.Triple) &&
-		(f.Hits == 0 || rules.Hits == f.Hits)
+		(f.Hits == 0 || (!rules.AllTargets && rules.Hits == f.Hits))
 }
 
 // rulesFilters read the filter of a mode's settings from the query, one per mode.
@@ -128,12 +148,22 @@ var rulesFilters = map[game.Mode]func(url.Values) RulesFilter{
 	},
 	game.ModeSegmentTraining: func(q url.Values) RulesFilter {
 		f := SegmentTrainingFilter{
+			Personal: choiceFrom(q.Get("personal")), Bull: choiceFrom(q.Get("bull")),
+			AllTargets: choiceFrom(q.Get("all_targets")), MultiplierSkips: choiceFrom(q.Get("multiplier_skips")),
 			Inner: choiceFrom(q.Get("inner")), Outer: choiceFrom(q.Get("outer")),
 			Single: choiceFrom(q.Get("single")), Any: choiceFrom(q.Get("any")),
 			Double: choiceFrom(q.Get("double")), Triple: choiceFrom(q.Get("triple")),
 		}
-		if n, err := strconv.Atoi(q.Get("hits")); err == nil {
-			f.Hits = n
+		f.First, _ = strconv.Atoi(q.Get("first"))
+		f.Last, _ = strconv.Atoi(q.Get("last"))
+		f.Hits, _ = strconv.Atoi(q.Get("hits"))
+		switch order := q.Get("order"); order {
+		case "random", segmenttraining.Ascending, segmenttraining.Descending:
+			f.Order = order
+		}
+		change := q.Get("after_hits")
+		if n, _ := strconv.Atoi(change); change == "round" || (n > 0 && n <= segmenttraining.MaxHits) {
+			f.Change = change
 		}
 		return f
 	},
