@@ -125,8 +125,7 @@ func TestReporterGivesUp(t *testing.T) {
 		out <- outcome{rep.event, game, err, sending}
 	})
 	r.firstPause, r.giveUpAfter = time.Millisecond, 20*time.Millisecond
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	go r.run(ctx)
 	r.add(report{event: 1, at: time.Now(), dart: dartboard.Hit{Number: 20, Segment: dartboard.Single}})
 	if o := final(t, out); !errors.Is(o.err, errGaveUp) || !errors.Is(o.err, errUnreachable) {
@@ -151,8 +150,7 @@ func TestReporterDoesntRepeatAfterTimeout(t *testing.T) {
 		out <- outcome{rep.event, game, err, sending}
 	})
 	r.firstPause = time.Millisecond
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	go r.run(ctx)
 	r.add(report{event: 1, at: time.Now(), dart: dartboard.Hit{Number: 20, Segment: dartboard.Single}})
 	if o := final(t, out); o.err == nil || errors.Is(o.err, errUnreachable) {

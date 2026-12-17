@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/bot"
@@ -40,9 +41,9 @@ func (s *Service) botMove(v GameView) (time.Time, bool) {
 
 // lastThrower returns the player who threw the last dart of the log, 0 without one.
 func lastThrower(v GameView) int64 {
-	for i := len(v.Darts) - 1; i >= 0; i-- {
-		if v.Darts[i].IsDart() {
-			return v.Darts[i].PlayerID
+	for _, v0 := range slices.Backward(v.Darts) {
+		if v0.IsDart() {
+			return v0.PlayerID
 		}
 	}
 	return 0

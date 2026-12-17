@@ -434,9 +434,9 @@ func TestFuseTipsWeighted(t *testing.T) {
 func TestFuseTipsDisagreeingPair(t *testing.T) {
 	t.Parallel()
 	tips := []Tip{
-		{Point: dartboard.Point{X: 8.2, Y: -23.5}, Radial: 1.0, Tangential: 1.6},
-		{Point: dartboard.Point{X: -63.2, Y: 28.9}, Radial: 1.0, Tangential: 1.5},
-		{Point: dartboard.Point{X: -31.1, Y: 11.4}, Radial: 1.7, Tangential: 1.0, Hidden: true},
+		{X: 8.2, Y: -23.5, Radial: 1.0, Tangential: 1.6},
+		{X: -63.2, Y: 28.9, Radial: 1.0, Tangential: 1.5},
+		{X: -31.1, Y: 11.4, Radial: 1.7, Tangential: 1.0, Hidden: true},
 	}
 	p, err := FuseTips(tips)
 	if err != nil {

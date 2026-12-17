@@ -1,7 +1,6 @@
 package profiling
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -25,8 +24,7 @@ func TestHandler(t *testing.T) {
 // Without an address nothing is served; a taken one is an error.
 func TestStart(t *testing.T) {
 	t.Parallel()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	if err := Start(ctx, ""); err != nil {
 		t.Errorf("no address: %v", err)
 	}

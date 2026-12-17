@@ -88,11 +88,11 @@ func (v GameView) MayUndo() bool {
 	if v.Completed {
 		return false
 	}
-	for i := len(v.Darts) - 1; i >= 0; i-- {
-		if v.Darts[i].Leave || v.Darts[i].Skip {
+	for i, v0 := range slices.Backward(v.Darts) {
+		if v0.Leave || v0.Skip {
 			return false
 		}
-		if v.Darts[i].IsDart() {
+		if v0.IsDart() {
 			return v.MayEdit(i)
 		}
 	}

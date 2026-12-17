@@ -1,7 +1,6 @@
 package camapp
 
 import (
-	"context"
 	"image"
 	_ "image/jpeg"
 	"io"
@@ -49,8 +48,7 @@ func TestWarningsSendsNewest(t *testing.T) {
 	a.reportWarnings(2, nil, warning.List{missing}) // no server: nothing to send
 
 	// Only now: what was queued is merged.
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	go a.sendWarnings(ctx)
 	want := `{"warnings":[{"code":"cameras_missing","details":{"cameras":3,"watching":0}},` +
 		`{"code":"small_frames","details":{"camera":"cam3","width":160,"height":120}}]}`

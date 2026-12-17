@@ -138,11 +138,12 @@ func targetPath(goal boardGoal) string {
 
 // dimPath covers the playing area except the target fields (with fill-rule evenodd).
 func dimPath(targets []boardGoal) string {
-	path := circlePath(dartboard.DoubleOuterRadius)
+	var path strings.Builder
+	path.WriteString(circlePath(dartboard.DoubleOuterRadius))
 	for _, target := range targets {
-		path += targetPath(target)
+		path.WriteString(targetPath(target))
 	}
-	return path
+	return path.String()
 }
 
 // boardTargetsOf returns the fields to highlight on the board, none while bulling off or

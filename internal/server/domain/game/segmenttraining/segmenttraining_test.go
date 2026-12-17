@@ -569,7 +569,7 @@ func TestAllTargets(t *testing.T) {
 	s := Settings{First: 19, Last: 20, Triple: true, Bull: true, AllTargets: true, AfterHits: 2}
 	log := turn.Log{GameID: 42, PlayerIDs: []int64{1}}
 	seen := map[Target]bool{}
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		st := replay(t, s, log)
 		field := st.Players[0].Target
 		if seen[field] != (i%2 == 1) {
