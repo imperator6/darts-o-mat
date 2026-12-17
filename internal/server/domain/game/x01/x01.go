@@ -173,16 +173,13 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 		return t.Leader(func(a, b int) int { return cmp.Compare(st.Players[a].Remaining, st.Players[b].Remaining) })
 	}
 	var turnStart uint64
-	var cur *Turn // the turn being thrown
 
 	err := log.Replay(t, func(d throw.Dart) {
 		p := &st.Players[t.Player]
 		if t.Dart == 0 {
 			turnStart = p.Remaining
-			st.Turns = append(st.Turns, Turn{})
-			cur = &st.Turns[len(st.Turns)-1]
 		}
-		t.RecordDart(&cur.Visit, p.PlayerID, d)
+		cur := turn.RecordDart(t, &st.Turns, p.PlayerID, d)
 		p.Stats.Darts++
 
 		score := d.Score()

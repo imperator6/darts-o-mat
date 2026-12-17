@@ -8,9 +8,6 @@ Open tasks of the [server](../../cmd/darts-o-mat/README.md). Tasks of the whole 
 
 ## Game modes
 
-- [Game replay and target statistics](../../docs/projects/2026-12-game-replay.md) (2026-12-16): review repeated visit creation, player record assignments and conversion of target hits into game results across modes.
-
-
 - Free throw: a choice between the heatmap and dots (each dart as a small dot) on the board, to see exactly where darts went (noted 2026-12-07; left for a PR of its own to keep the mode's PR small).
 - Around the clock where only doubles or only triples count (wished 2026-10-24): Segment training offers this drill with personal ascending targets, a change after one hit and all targets required. A separate Around the Clock option would also need settings for both databases, the start form and keypad. Its results are another [discipline](AGENTS.md#statistics) (its entry in `game/modes.go` and its name in `view.disciplineName`).
 

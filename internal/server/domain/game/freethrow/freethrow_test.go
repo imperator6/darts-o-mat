@@ -1,6 +1,7 @@
 package freethrow
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -83,6 +84,46 @@ func TestWaitsForTheTakeoutOnABoard(t *testing.T) {
 	}
 	if st.WaitingForTakeout || current(t, st) != 2 {
 		t.Errorf("after the takeout: waiting %v, up %d; want player 2", st.WaitingForTakeout, current(t, st))
+	}
+}
+
+func TestPartialVisitHistory(t *testing.T) {
+	t.Parallel()
+	ids := []int64{1, 2}
+	for _, tc := range []struct {
+		name string
+		end  throw.Dart
+	}{
+		{"early takeout", throw.Dart{Takeout: true}},
+		{"departure", throw.Dart{PlayerID: 1, Leave: true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			log := turn.Log{Entries: []throw.Dart{dart(1), tc.end}, PlayerIDs: ids, WaitForTakeout: true}
+			st, err := PlayLog(Settings{}, ids, log)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(st.Turns) != 1 || !st.Turns[0].Complete || len(st.Turns[0].Darts) != 1 || current(t, st) != 2 {
+				t.Fatalf("want one completed visit and player 2 up: %+v", st)
+			}
+			data, err := json.Marshal(st.Turns[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			var fields map[string]json.RawMessage
+			if err := json.Unmarshal(data, &fields); err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{"player_id", "round", "darts", "complete"} {
+				if _, ok := fields[name]; !ok {
+					t.Errorf("missing %q in visit: %s", name, data)
+				}
+			}
+			if len(fields) != 4 {
+				t.Errorf("unexpected fields in free throw visit: %s", data)
+			}
+		})
 	}
 }
 

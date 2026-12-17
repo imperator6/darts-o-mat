@@ -184,15 +184,10 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 	}
 	t.OnLeave = func() int { return st.winner(s.Variant, t) }
 	t.OnRoundLimit = func() int { return t.Leader(st.compareAtLimit(s.Variant)) }
-	var cur *Turn // the turn being thrown
 
 	err := log.Replay(t, func(d throw.Dart) {
 		p := &st.Players[t.Player]
-		if t.Dart == 0 {
-			st.Turns = append(st.Turns, Turn{})
-			cur = &st.Turns[len(st.Turns)-1]
-		}
-		t.RecordDart(&cur.Visit, p.PlayerID, d)
+		cur := turn.RecordDart(t, &st.Turns, p.PlayerID, d)
 		marks, points := st.throw(s.Variant, t, d)
 		p.Stats.Darts++
 		p.Stats.Marks += marks

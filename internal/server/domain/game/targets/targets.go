@@ -160,15 +160,13 @@ func (r Rules) PlayLog(playerIDs []int64, log turn.Log) (Results, error) {
 			return cmp.Compare(st.Players[b].Progress, st.Players[a].Progress)
 		})
 	}
-	var cur *Turn
 	err := log.Replay(t, func(d throw.Dart) {
 		p := &st.Players[t.Player]
+		cur := turn.RecordDart(t, &st.Turns, p.PlayerID, d)
 		if t.Dart == 0 {
 			field := target(t.Player)
-			st.Turns = append(st.Turns, Turn{From: field, Target: field})
-			cur = &st.Turns[len(st.Turns)-1]
+			cur.From, cur.Target = field, field
 		}
-		t.RecordDart(&cur.Visit, p.PlayerID, d)
 		hit := cur.Target.Hit(d)
 		cur.Hits = append(cur.Hits, hit)
 		st.hits[d.ID] = hit

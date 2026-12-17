@@ -64,15 +64,10 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 
 	log.MinPlayers = MinPlayers
 	t := log.Turn(len(st.Players))
-	var cur *Turn // the turn being thrown
 
 	err := log.Replay(t, func(d throw.Dart) {
 		p := &st.Players[t.Player]
-		if t.Dart == 0 {
-			st.Turns = append(st.Turns, Turn{})
-			cur = &st.Turns[len(st.Turns)-1]
-		}
-		t.RecordDart(&cur.Visit, p.PlayerID, d)
+		turn.RecordDart(t, &st.Turns, p.PlayerID, d)
 		p.Stats.Darts++
 
 		t.Advance()

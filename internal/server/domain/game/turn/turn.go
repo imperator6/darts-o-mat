@@ -191,17 +191,26 @@ type Visit struct {
 	Complete bool         `json:"complete"`
 }
 
-// RecordDart starts a visit on the first dart. Only the last visit can still
-// be open when Replay finishes.
-func (t *Turn) RecordDart(v *Visit, playerID int64, d throw.Dart) {
+func (v *Visit) visit() *Visit { return v }
+
+// RecordDart adds the dart to the current visit and returns it for mode-specific
+// scoring. On the first dart it appends a new visit. The visit type embeds Visit.
+func RecordDart[V any, P interface {
+	*V
+	visit() *Visit
+}](t *Turn, visits *[]V, playerID int64, d throw.Dart) *V {
 	if t.Dart == 0 {
+		var next V
+		*visits = append(*visits, next)
+		v := P(&(*visits)[len(*visits)-1]).visit()
 		*v = Visit{PlayerID: playerID, Round: t.Round, Complete: true}
 		if t.OnRoundLimit != nil {
 			v.Set, v.Leg = t.Set, t.Leg
 		}
 		t.lastVisit = v
 	}
-	v.Darts = append(v.Darts, d)
+	t.lastVisit.Darts = append(t.lastVisit.Darts, d)
+	return &(*visits)[len(*visits)-1]
 }
 
 // afterTakeout is what happens when the darts of a finished turn are pulled out.

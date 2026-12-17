@@ -11,6 +11,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/targets"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
 )
@@ -220,20 +221,23 @@ func resultOf(state game.State, playerID int64) (Result, bool) {
 		r.setTurns(p.Stats.Turns)
 	case aroundtheclock.State:
 		p, _ := st.Player(playerID)
-		r.Mode = game.ModeAroundTheClock
-		r.Darts, r.Hits = p.Stats.Darts, p.Stats.Hits
+		r.setTargetStats(game.ModeAroundTheClock, p.Stats)
+	case segmenttraining.State:
+		p, _ := st.Player(playerID)
+		r.setTargetStats(game.ModeSegmentTraining, p.Stats)
 	case cricket.State:
 		p, _ := st.Player(playerID)
 		r.Mode = game.ModeCricket
 		r.Darts, r.Marks = p.Stats.Darts, p.Stats.Marks
-	case segmenttraining.State:
-		p, _ := st.Player(playerID)
-		r.Mode = game.ModeSegmentTraining
-		r.Darts, r.Hits = p.Stats.Darts, p.Stats.Hits
 	default:
 		return Result{}, false
 	}
 	return r, true
+}
+
+func (r *Result) setTargetStats(mode game.Mode, s targets.Stats) {
+	r.Mode = mode
+	r.Darts, r.Hits = s.Darts, s.Hits
 }
 
 // Add adds a game with its state (see game.Game.Play) to the summary.

@@ -5,7 +5,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
+	"github.com/sj14/darts-o-mat/internal/server/domain/player"
+	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
 )
 
 func TestRecordAveragesDurations(t *testing.T) {
@@ -113,6 +118,60 @@ func TestSummaryAddsSegmentTraining(t *testing.T) {
 	}
 	if s.X01.Games != 1 || s.X01.Tournaments != 0 || s.X01.GamesLeft != 0 {
 		t.Errorf("another mode counted segment training's: x01 %+v", s.X01)
+	}
+}
+
+func TestTargetResultsCountHitsRatherThanProgress(t *testing.T) {
+	t.Parallel()
+	const playerID = 7
+	var summary Summary
+	summary.Player = player.Player{ID: playerID}
+	for _, tc := range []struct {
+		mode  game.Mode
+		rules game.Rules
+		darts []throw.Dart
+		hits  int
+	}{
+		{
+			mode:  game.ModeAroundTheClock,
+			rules: &aroundtheclock.Settings{MultiplierSkips: true},
+			darts: []throw.Dart{
+				{Number: 1, Segment: dartboard.Triple}, {Segment: dartboard.Miss},
+				{Number: 4, Segment: dartboard.Triple}, {Number: 7, Segment: dartboard.Triple},
+				{Number: 10, Segment: dartboard.Triple}, {Number: 13, Segment: dartboard.Triple},
+				{Number: 16, Segment: dartboard.Triple}, {Number: 19, Segment: dartboard.Triple},
+			},
+			hits: 7,
+		},
+		{
+			mode:  game.ModeSegmentTraining,
+			rules: &segmenttraining.Settings{First: 1, Last: 2, Any: true, AllTargets: true, Order: segmenttraining.Ascending, AfterHits: 2},
+			darts: []throw.Dart{
+				{Number: 1, Segment: dartboard.Single}, {Number: 1, Segment: dartboard.Triple},
+				{Segment: dartboard.Miss}, {Number: 2, Segment: dartboard.Single},
+			},
+			hits: 3,
+		},
+	} {
+		g := game.Game{Settings: game.Settings{Mode: tc.mode, Rules: tc.rules}.WithDefaults(), Participants: []game.Participant{{PlayerID: playerID}}}
+		state, err := g.Play(tc.darts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		results := ResultsOf(g, state)
+		if len(results) != 1 {
+			t.Fatalf("%s: expected one result for the finished game, got %+v", tc.mode, results)
+		}
+		if got := results[0]; got.Mode != tc.mode || got.PlayerID != playerID || !got.Won || got.Darts != len(tc.darts) || got.Hits != tc.hits {
+			t.Errorf("%s: expected %d hits in %d darts, got %+v", tc.mode, tc.hits, len(tc.darts), got)
+		}
+		summary.Add(state)
+	}
+	if got := summary.AroundTheClock; got.Games != 1 || got.Hits != 7 || got.Darts != 8 || got.HitRate != 7.0/8 {
+		t.Errorf("around the clock totals = %+v, want 7 hits in 8 darts", got)
+	}
+	if got := summary.SegmentTraining; got.Games != 1 || got.Hits != 3 || got.Darts != 4 || got.HitRate != 3.0/4 {
+		t.Errorf("segment training totals = %+v, want 3 hits in 4 darts", got)
 	}
 }
 

@@ -2,11 +2,11 @@
 
 **Goal** — Players can tell what advances the target, what wins the leg and whether the round limit can intervene. Keep the existing game modes, stored rules and replay results stable.
 
-The [server rules](../../internal/server/AGENTS.md#game-state) describe the current behavior. Work through the first two items independently. The third depends on measurements.
+The [server rules](../../../internal/server/AGENTS.md#game-state) describe the current behavior. Work through the first two items independently. The third depends on measurements.
 
 ## 1. Explain the goal and round limit before play
 
-- [x] Give [segment training](../../internal/server/domain/game/segmenttraining/segmenttraining.go) one calculation for the goal used by both replay and the player cards. Reuse the selected fields during replay.
+- [x] Give [segment training](../../../internal/server/domain/game/segmenttraining/segmenttraining.go) one calculation for the goal used by both replay and the player cards. Reuse the selected fields during replay.
 - [x] In the start form, show the number of distinct targets when every target is required. With one target per round, warn if that count exceeds the round limit. Offer a smaller pool or a change after hits. Keep the game playable because scoring at the limit is a valid way to compete.
 - [x] Explain the score at the limit in both languages. In an all-target game a repeat advances a hit-based target change and counts for accuracy, but adds no new target to the player's score.
 
@@ -14,8 +14,8 @@ The [server rules](../../internal/server/AGENTS.md#game-state) describe the curr
 
 ## 2. Keep the start form, lobby and keypad consistent
 
-- [x] Use the existing [CanSkip rule](../../internal/server/domain/game/segmenttraining/segmenttraining.go) to preview when multiplier skips apply. The keypad explains that a double or triple advances steps and scores one hit when skips are enabled.
-- [x] Use consistent order and target-change labels across the [start form](../../internal/server/frontend/view/home.templ), [lobby filters](../../internal/server/service/lobbyfilter.go) and game summary. An unrestricted filter still differs from an explicit random or per-round choice.
+- [x] Use the existing [CanSkip rule](../../../internal/server/domain/game/segmenttraining/segmenttraining.go) to preview when multiplier skips apply. The keypad explains that a double or triple advances steps and scores one hit when skips are enabled.
+- [x] Use consistent order and target-change labels across the [start form](../../../internal/server/frontend/view/home.templ), [lobby filters](../../../internal/server/service/lobbyfilter.go) and game summary. An unrestricted filter still differs from an explicit random or per-round choice.
 - [x] Check the same examples in English and German, including restoring the last settings and starting a rematch.
 
 **Done when** a player can predict the next target and score from the displayed rules. For example, a triple on a shared whole-number target with skips and one hit per change advances three steps for both players and scores one hit for the thrower.
@@ -23,7 +23,7 @@ The [server rules](../../internal/server/AGENTS.md#game-state) describe the curr
 ## 3. Measure replay costs before changing the data structures
 
 - [x] Benchmark both target games with short logs and 100-round logs. Record time and allocations for replay and rendering separately.
-- [x] Measure the cost of copying visits from [targets.Results](../../internal/server/domain/game/targets/targets.go) into each mode's API state. Compare direct reuse where the types already match, starting with segment training.
+- [x] Measure the cost of copying visits from [targets.Results](../../../internal/server/domain/game/targets/targets.go) into each mode's API state. Compare direct reuse where the types already match, starting with segment training.
 - [x] Keep a change only if the measurements show a worthwhile gain and the code stays easy to follow. Preserve the JSON fields, deterministic draws, undo, bull-off and leg resets.
 
 ### Measurements and decision
