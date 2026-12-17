@@ -38,6 +38,15 @@ func (c *Controller) renderHome(w http.ResponseWriter, r *http.Request, status i
 			return
 		}
 	}
+	if mode == game.ModeSegmentTraining {
+		preset := game.Discipline(r.URL.Query().Get("preset"))
+		if preset == game.TrainingDoubles || preset == game.TrainingTriples {
+			m.Settings.Rules = &segmenttraining.Settings{
+				Double: preset == game.TrainingDoubles, Triple: preset == game.TrainingTriples,
+				Order: segmenttraining.Ascending, Personal: true, AfterHits: 1, AllTargets: true,
+			}
+		}
+	}
 	if m.Players, err = c.svc.Players(ctx, m.Account); err != nil {
 		serverError(w, err)
 		return

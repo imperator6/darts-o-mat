@@ -2,11 +2,8 @@
 package segmenttraining
 
 import (
-	"encoding/binary"
 	"errors"
 	"fmt"
-	"hash/fnv"
-	"math/rand/v2"
 	"slices"
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
@@ -138,72 +135,24 @@ func (s Settings) goalForFields(fields []Target) int {
 }
 
 func (s Settings) fields() []Target {
-	segments := s.Segments()
-	fields := make([]Target, 0, len(segments)*(s.End()-s.Start()+1)+1)
-	for _, segment := range segments {
-		for n := s.Start(); n <= s.End(); n++ {
-			fields = append(fields, Target{Number: uint8(n), Segment: segment})
-		}
-	}
-	if s.Bull {
-		fields = append(fields, Target{Number: dartboard.BullNumber})
-	}
+	fields := targets.Fields(s.Start(), s.End(), s.Segments(), s.Bull)
 	if s.Order == Descending {
 		slices.Reverse(fields)
 	}
 	return fields
 }
 
-// seed keeps the draw reproducible after undo, replays and server restarts.
-func seed(gameID int64, set, leg, round int) uint64 {
-	h := fnv.New64a()
-	var buf [8]byte
-	write := func(v int64) {
-		binary.LittleEndian.PutUint64(buf[:], uint64(v))
-		_, _ = h.Write(buf[:])
-	}
-	write(gameID)
-	write(int64(set))
-	write(int64(leg))
-	write(int64(round))
-	return h.Sum64()
-}
-
-// selector builds one sequence for a replay. In an all-target game a shuffled
-// cycle guarantees every field comes up before any field repeats.
 func (s Settings) selector(gameID int64, fields []Target) func(targets.Position, *turn.Turn) Target {
-	var shuffled []Target
-	var lastSet, lastLeg int
-	return func(pos targets.Position, t *turn.Turn) Target {
-		if t.BullingOff() {
-			return Target{}
-		}
-		index := t.Round - 1
-		if s.AfterHits > 0 {
-			steps := pos.Shared
-			if s.Personal {
-				steps = pos.Steps
-			}
-			index = steps / s.AfterHits
-		}
-		if s.Personal && (s.AfterHits == 0 || s.Order == "") {
-			index += pos.Player
-		}
-		if s.Order != "" {
-			return fields[index%len(fields)]
-		}
-		if !s.AllTargets {
-			draw := seed(gameID, t.Set, t.Leg, index+1)
-			return fields[draw%uint64(len(fields))]
-		}
-		if lastSet != t.Set || lastLeg != t.Leg {
-			shuffled = slices.Clone(fields)
-			rng := rand.New(rand.NewPCG(uint64(gameID), seed(gameID, t.Set, t.Leg, 0)))
-			rng.Shuffle(len(shuffled), func(i, j int) { shuffled[i], shuffled[j] = shuffled[j], shuffled[i] })
-			lastSet, lastLeg = t.Set, t.Leg
-		}
-		return shuffled[index%len(shuffled)]
+	sequence := targets.Sequence{
+		Fields: fields, Personal: s.Personal, StepsPerChange: s.AfterHits, HideDuringBullOff: true,
 	}
+	if s.Order == "" {
+		sequence.Order = targets.RandomDraw
+		if s.AllTargets {
+			sequence.Order = targets.ShuffledCycle
+		}
+	}
+	return sequence.Selector(gameID)
 }
 
 type PlayerState struct {

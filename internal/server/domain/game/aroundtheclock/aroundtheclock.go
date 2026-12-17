@@ -44,6 +44,10 @@ type Turn struct {
 	Target uint8 `json:"target"` // after this turn, 0 once finished
 }
 
+const lastNumber = 20
+
+var clockFields = targets.Fields(1, lastNumber, []dartboard.Segment{dartboard.NoSegment}, true)
+
 // Play replays the darts of a game and returns the resulting state.
 // The players hit 1 to 20 in order, optionally followed by the bull.
 // A player who hits the last target wins the leg, see package turn.
@@ -63,22 +67,13 @@ func (s State) Player(id int64) (PlayerState, bool) {
 
 // PlayLog replays a game's log of darts and takeouts, see Play.
 func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
-	goal := 20
-	if s.Bull {
-		goal++
+	fields := clockFields
+	if !s.Bull {
+		fields = fields[:lastNumber]
 	}
+	sequence := targets.Sequence{Fields: fields, Personal: true, StepsPerChange: 1, StopAtEnd: true}
 	rules := targets.Rules{
-		Goal: goal, Score: targets.Steps,
-		Target: func(pos targets.Position, _ *turn.Turn) targets.Target {
-			progress := pos.Steps
-			if progress >= goal {
-				return targets.Target{}
-			}
-			if progress == 20 {
-				return targets.Target{Number: dartboard.BullNumber}
-			}
-			return targets.Target{Number: uint8(progress + 1)}
-		},
+		Goal: len(fields), Score: targets.Steps, Target: sequence.Selector(log.GameID),
 	}
 	if s.MultiplierSkips {
 		rules.Advance = advanceByMultiplier
@@ -99,10 +94,10 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 
 // Skipping past 20 still leaves the optional bull to be hit separately.
 func advanceByMultiplier(progress int, segment dartboard.Segment) int {
-	if progress == 20 {
+	if progress == lastNumber {
 		return progress + 1
 	}
-	return min(20, progress+segment.Multiplier())
+	return min(lastNumber, progress+segment.Multiplier())
 }
 
 func (s State) PlayerCount() int { return len(s.Players) }

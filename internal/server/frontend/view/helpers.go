@@ -1208,7 +1208,14 @@ func disciplineName(t Texts, mode game.Mode, d game.Discipline) string {
 	if mode == game.ModeCricket {
 		return cricketNumbersName(t, d == game.CricketFromTen)
 	}
-	return t.DisciplineStandard()
+	switch d {
+	case game.TrainingDoubles:
+		return t.TrainingDoublesOnly()
+	case game.TrainingTriples:
+		return t.TrainingTriplesOnly()
+	default:
+		return t.DisciplineStandard()
+	}
 }
 
 // cricketNumbersName names the numbers a cricket is played with, 10 to 20 or 15 to 20.

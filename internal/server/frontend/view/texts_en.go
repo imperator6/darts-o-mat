@@ -799,6 +799,11 @@ func (textsEN) ErrMatchNotStartable() string { return "This game can't be starte
 
 func (textsEN) SegmentTraining() string { return "Segment training" }
 
+func (textsEN) TrainingPresets() string                 { return "Training presets" }
+func (textsEN) TrainingClockPreset(field string) string { return "Around the Clock: " + field }
+func (textsEN) TrainingDoublesOnly() string             { return "Doubles only" }
+func (textsEN) TrainingTriplesOnly() string             { return "Triples only" }
+
 func (textsEN) SegmentTrainingDescription() string {
 	return "By default, everyone gets the same random target each round. Single counts either single field. Any field counts singles, doubles and triples of the chosen number. Customize the targets and how to win below."
 }

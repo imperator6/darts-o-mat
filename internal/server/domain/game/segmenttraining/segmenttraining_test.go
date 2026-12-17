@@ -55,21 +55,17 @@ func TestSegments(t *testing.T) {
 
 // The target draw uses only enabled segment types and numbers 1 to 20 (never the bull),
 // covers everything enabled across turns, and is deterministic for a game and turn.
-func drawTarget(segments []dartboard.Segment, gameID int64, set, leg, round int) Target {
-	index := int(seed(gameID, set, leg, round) % uint64(len(segments)*20))
-	return Target{Number: uint8(index%20 + 1), Segment: segments[index/20]}
-}
-
 func TestTargetDraw(t *testing.T) {
 	t.Parallel()
 	settings := Settings{Inner: true, Outer: true, Double: true, Triple: true, Hits: 20}
-	segments := settings.Segments()
+	fields := settings.fields()
 	seenNumbers := map[uint8]bool{}
 	seenSegments := map[dartboard.Segment]bool{}
 	for gameID := int64(1); gameID <= 200; gameID++ {
+		selectField := settings.selector(gameID, fields)
 		for round := 1; round <= 5; round++ {
-			selectField := settings.selector(gameID, settings.fields())
-			target := selectField(targets.Position{}, &turn.Turn{Set: 1, Leg: 1, Round: round})
+			current := &turn.Turn{Set: 1, Leg: 1, Round: round}
+			target := selectField(targets.Position{}, current)
 			if target.Number < 1 || target.Number > 20 {
 				t.Fatalf("target number %d out of range", target.Number)
 			}
@@ -77,7 +73,7 @@ func TestTargetDraw(t *testing.T) {
 				target.Segment != dartboard.Double && target.Segment != dartboard.Triple {
 				t.Fatalf("target segment %v is not selectable", target.Segment)
 			}
-			if again := drawTarget(segments, gameID, 1, 1, round); again != target {
+			if again := settings.selector(gameID, fields)(targets.Position{}, current); again != target {
 				t.Errorf("same round drew %v, then %v", target, again)
 			}
 			seenNumbers[target.Number] = true
@@ -87,8 +83,22 @@ func TestTargetDraw(t *testing.T) {
 	if len(seenNumbers) != 20 {
 		t.Errorf("drew %d numbers, want all 20", len(seenNumbers))
 	}
-	if len(seenSegments) != len(segments) {
-		t.Errorf("drew %d segment types, want %d", len(seenSegments), len(segments))
+	if len(seenSegments) != 4 {
+		t.Errorf("drew %d segment types, want 4", len(seenSegments))
+	}
+
+	// Game 7 must keep drawing the same targets after changes to the selector.
+	selectField := settings.selector(7, fields)
+	for i, want := range []Target{
+		{Number: 4, Segment: dartboard.Inner},
+		{Number: 17, Segment: dartboard.Inner},
+		{Number: 6, Segment: dartboard.Triple},
+		{Number: 15, Segment: dartboard.Double},
+		{Number: 4, Segment: dartboard.Outer},
+	} {
+		if got := selectField(targets.Position{}, &turn.Turn{Set: 1, Leg: 1, Round: i + 1}); got != want {
+			t.Errorf("round %d: drew %v, want %v", i+1, got, want)
+		}
 	}
 
 	// Only the enabled segment types are drawn.
@@ -384,8 +394,9 @@ func TestSharedRoundTarget(t *testing.T) {
 	t.Parallel()
 	settings := Settings{Inner: true, Outer: true, Double: true, Triple: true, Hits: 20}
 	log := turn.Log{GameID: 42, PlayerIDs: []int64{7, 13, 19}}
-	for round := 1; round <= 2; round++ {
-		want := drawTarget(settings.Segments(), log.GameID, 1, 1, round)
+	fields := []Target{{Number: 11, Segment: dartboard.Outer}, {Number: 2, Segment: dartboard.Triple}}
+	for i, want := range fields {
+		round := i + 1
 		for _, id := range log.PlayerIDs {
 			st := replay(t, settings, log)
 			if current, target := currentTargetOf(t, st); current != id || target != want || st.Round != round {
@@ -408,7 +419,7 @@ func TestSharedRoundTarget(t *testing.T) {
 		}
 	}
 	for _, visit := range st.Turns {
-		if visit.Target != drawTarget(settings.Segments(), log.GameID, visit.Set, visit.Leg, visit.Round) {
+		if visit.Target != fields[visit.Round-1] {
 			t.Errorf("wrong target in history: %+v", visit)
 		}
 	}

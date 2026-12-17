@@ -1,7 +1,7 @@
 {
   "format": 1,
   "dialect": "postgres",
-  "latest": "20261216000002_segment_training",
+  "latest": "20261217000000_training_disciplines",
   "tables": [
     {
       "name": "accounts",

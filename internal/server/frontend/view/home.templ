@@ -362,6 +362,15 @@ templ newGame(m HomeModel) {
 				@modeTile(game.ModeCricket, m.Mode, T(ctx).Cricket(), T(ctx).CricketDescription(), T(ctx).CricketFifteenToTwenty())
 				@modeTile(game.ModeFreeThrow, m.Mode, T(ctx).FreeThrow(), T(ctx).FreeThrowDescription(), "∞")
 			</div>
+			if m.Mode == game.ModeAroundTheClock || m.Mode == game.ModeSegmentTraining {
+				@fieldset(T(ctx).TrainingPresets()) {
+					<div class="flex flex-wrap gap-2">
+						for _, d := range []game.Discipline{game.TrainingDoubles, game.TrainingTriples} {
+							@trainingPresetLink(d)
+						}
+					</div>
+				}
+			}
 			switch m.Mode {
 				case game.ModeX01:
 					<form method="post" action="/games" class="flex flex-col gap-5">
@@ -504,6 +513,19 @@ templ modeTile(mode, selected game.Mode, title, description, symbol string) {
 		<div class="font-display text-3xl font-extrabold uppercase">{ title }</div>
 		<div class="mt-1 text-sm text-white/60">{ description }</div>
 	</a>
+}
+
+templ trainingPresetLink(d game.Discipline) {
+	{{ url := "/?mode=" + string(game.ModeSegmentTraining) + "&preset=" + string(d) }}
+	<a
+		href={ templ.URL(url) }
+		hx-get={ url }
+		hx-target="#new-game"
+		hx-select="#new-game"
+		hx-swap="outerHTML"
+		hx-push-url="true"
+		class={ btnSecondary, btnSmall }
+	>{ T(ctx).TrainingClockPreset(disciplineName(T(ctx), game.ModeSegmentTraining, d)) }</a>
 }
 
 // NewBoardToken is shown once, right after it was created.

@@ -274,9 +274,10 @@ func testAntColumnTypesUpgrade(t *testing.T, d dialect.Dialect, history string) 
 	const fillStats = "20261216000000"
 	const fillColorsAndNumbers = "20261216000001"
 	const segmentTraining = "20261216000002"
+	const trainingDisciplines = "20261217000000"
 	cfg, err := migrationConfig(d.Name())
 	check(err)
-	cfg.Skip = []string{columnTypes, fillStats, fillColorsAndNumbers, segmentTraining}
+	cfg.Skip = []string{columnTypes, fillStats, fillColorsAndNumbers, segmentTraining, trainingDisciplines}
 	check(migrate.Up(ctx, db, cfg))
 	old := &Store{db: db}
 	alice := createAccount(t, old, "alice")
@@ -309,7 +310,7 @@ func testAntColumnTypesUpgrade(t *testing.T, d dialect.Dialect, history string) 
 		check(err)
 	} else {
 		// Ant installations may already have the types and statistics migrations recorded.
-		cfg.Skip = []string{fillColorsAndNumbers, segmentTraining}
+		cfg.Skip = []string{fillColorsAndNumbers, segmentTraining, trainingDisciplines}
 		check(migrate.Up(ctx, db, cfg))
 	}
 	check(old.Close())
@@ -319,7 +320,7 @@ func testAntColumnTypesUpgrade(t *testing.T, d dialect.Dialect, history string) 
 	defer st.Close()
 	// The production startup path must be safe to repeat and record the conversion once.
 	check(migrateSchema(ctx, databaseOf(st)))
-	for _, version := range []string{columnTypes, fillStats, fillColorsAndNumbers, segmentTraining} {
+	for _, version := range []string{columnTypes, fillStats, fillColorsAndNumbers, segmentTraining, trainingDisciplines} {
 		applied, err := ant.Raw[int](st.db, "SELECT COUNT(*) FROM ant_migrations WHERE version = ?", version).First(ctx)
 		check(err)
 		if *applied != 1 {

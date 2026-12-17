@@ -774,6 +774,11 @@ func (textsDE) ErrMatchNotStartable() string {
 
 func (textsDE) SegmentTraining() string { return "Segmenttraining" }
 
+func (textsDE) TrainingPresets() string                 { return "Trainingsvorlagen" }
+func (textsDE) TrainingClockPreset(field string) string { return "Rund um die Uhr: " + field }
+func (textsDE) TrainingDoublesOnly() string             { return "Nur Doppel" }
+func (textsDE) TrainingTriplesOnly() string             { return "Nur Triple" }
+
 func (textsDE) SegmentTrainingDescription() string {
 	return "Standardmäßig wird pro Runde ein gemeinsames Ziel ausgelost. Bei „Single“ zählen beide Einzelfelder, bei „Beliebig“ auch Double und Triple der ausgelosten Zahl. Ziele und Spielende kannst du unten anpassen."
 }
