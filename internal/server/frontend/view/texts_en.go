@@ -16,11 +16,12 @@ type textsEN struct{}
 func (textsEN) Decimal(f float64) string     { return strconv.FormatFloat(f, 'f', 1, 64) }
 func (textsEN) Percent(ratio float64) string { return strconv.Itoa(int(math.Round(ratio*100))) + "%" }
 
-func (textsEN) NavStats() string    { return "Statistics" }
-func (textsEN) NavFriends() string  { return "Friends" }
-func (textsEN) NavBoards() string   { return "Boards" }
-func (textsEN) NavSettings() string { return "Settings" }
-func (textsEN) AccentColor() string { return "Accent color" }
+func (textsEN) NavStats() string        { return "Statistics" }
+func (textsEN) NavFriends() string      { return "Friends" }
+func (textsEN) NavBoards() string       { return "Boards" }
+func (textsEN) NavSettings() string     { return "Settings" }
+func (textsEN) SettingsAccount() string { return "Account" }
+func (textsEN) AccentColor() string     { return "Accent color" }
 func (textsEN) AccentColorHint() string {
 	return "Your color on the game page, e.g. as the frame of the card when it is your turn. Without a choice it comes from your name."
 }
@@ -36,6 +37,83 @@ func (textsEN) Language() string     { return "Language" }
 func (textsEN) SoundOn() string      { return "🔊 Sound on" }
 func (textsEN) SoundOff() string     { return "🔇 Sound off" }
 func (textsEN) SoundBlocked() string { return "🔈 Click for sound" }
+
+func (textsEN) PresentationTitle() string { return "Sounds & animations" }
+func (textsEN) PresentationScope() string {
+	return "These settings apply only to this browser, not your account or other devices. Changes are saved automatically. Previews never change a game."
+}
+func (textsEN) PresentationCaller() string     { return "Caller" }
+func (textsEN) PresentationEffects() string    { return "Sound effects" }
+func (textsEN) PresentationAnimations() string { return "Animations" }
+func (textsEN) PresentationEnabled() string    { return "Enabled" }
+func (textsEN) PresentationBundle() string     { return "Style or voice" }
+func (textsEN) PresentationVolume() string     { return "Volume" }
+func (textsEN) PresentationIntensity() string  { return "Intensity" }
+func (textsEN) PresentationSubtle() string     { return "Subtle" }
+func (textsEN) PresentationFull() string       { return "Full" }
+func (textsEN) PresentationClassic() string    { return "Classic" }
+func (textsEN) PresentationQuiet() string      { return "Quiet" }
+func (textsEN) PresentationMinimal() string    { return "Minimal" }
+func (textsEN) PresentationDarts() string      { return "Individual darts" }
+func (textsEN) PresentationTotals() string     { return "Visit totals and busts" }
+func (textsEN) PresentationCheckout() string   { return "Checkout requirements" }
+func (textsEN) PresentationWins() string       { return "Leg, set and match wins" }
+func (textsEN) PresentationPreview() string    { return "Preview" }
+func (textsEN) PresentationNoCaller() string {
+	return "No caller recordings are installed. See “Install caller voices” below, or ask whoever runs this darts-o-mat. Sound effects and animations still work."
+}
+func (textsEN) CallerInstallTitle() string { return "Install caller voices" }
+func (textsEN) CallerInstallIntro() string {
+	return "This is done by whoever can copy files onto the computer running this darts-o-mat. A web administrator account is not needed. If you play on someone else's darts-o-mat, ask them to do it."
+}
+func (textsEN) CallerInstallSetup() string {
+	return "Once: choose a caller folder on that computer and tell darts-o-mat where it is when it starts. There are two ways that do the same; use one of them (if both are set, the flag wins):"
+}
+func (textsEN) CallerInstallFlag() string {
+	return "The flag -caller-dir is added to the command that starts darts-o-mat:"
+}
+func (textsEN) CallerInstallEnv() string {
+	return "The environment variable DARTS_O_MAT_CALLER_DIR is a setting of the computer, service or container that darts-o-mat is started in, which it reads at start. It suits services and containers, where you don't type the command yourself:"
+}
+func (textsEN) CallerInstallDocker() string {
+	return "With Docker, mount the folder into the container and set the variable to its path inside the container (add this to your usual docker run command):"
+}
+func (textsEN) CallerInstallDownload() string {
+	return "Download one of these supported ZIP files:"
+}
+func (textsEN) CallerInstallCopy() string {
+	return "Copy the ZIP, without unpacking it, directly into that caller folder on the computer running darts-o-mat — not onto the device you play on. This page cannot upload files."
+}
+func (textsEN) CallerInstallRestart() string {
+	return "Restart darts-o-mat to prepare the recordings. Then return here, enable Caller, choose the voice and press Preview. Existing voices and the original ZIP are kept."
+}
+func (textsEN) CallerInstallTerms() string {
+	return "Recordings come from the Darts-Caller community and are not included with darts-o-mat. The source's terms still apply. Downloads contact the file host only when you follow a link. Missing phrases stay silent."
+}
+func (textsEN) CallerInstallProject() string { return "Darts-Caller on GitHub (maintained project)" }
+func (textsEN) CallerInstallCatalogue() string {
+	return "Legacy Darts-Caller voice catalogue"
+}
+func (textsEN) CallerInstallSupported() string {
+	return "Only the three ZIPs linked above are supported here. Other voices or changed archives in the wider catalogue cannot be prepared automatically."
+}
+func (textsEN) PresentationNoJavaScript() string {
+	return "JavaScript is needed to save browser settings and play previews."
+}
+func (textsEN) PresentationSessionOnly() string {
+	return "These changes work on this page but cannot be saved in this browser."
+}
+func (textsEN) PresentationSource() string { return "Source and credits" }
+func (textsEN) PresentationLanguage(language string) string {
+	switch language {
+	case "en":
+		return "English"
+	case "de":
+		return "German"
+	default:
+		return "Other language"
+	}
+}
 
 func (textsEN) AroundTheClock() string   { return "Around the Clock" }
 func (textsEN) Cricket() string          { return "Cricket" }

@@ -25,6 +25,29 @@ templ pageTitle(title, subtitle string) {
 	</div>
 }
 
+// The pages of the settings area, which settingsNav joins.
+const (
+	pathSettings = "/settings"
+	pathEffects  = "/effects"
+)
+
+// settingsNav is the sub navigation of the settings pages; current is the path of the page
+// it is shown on.
+templ settingsNav(current string) {
+	<nav class="-mt-2 mb-6 flex gap-2 overflow-x-auto" aria-label={ T(ctx).NavSettings() }>
+		@settingsTab(pathSettings, T(ctx).SettingsAccount(), current)
+		@settingsTab(pathEffects, T(ctx).PresentationTitle(), current)
+	</nav>
+}
+
+templ settingsTab(path, label, current string) {
+	if path == current {
+		<a href={ templ.URL(path) } aria-current="page" class="whitespace-nowrap rounded-xl border border-board-cream bg-board-cream px-4 py-2 font-semibold text-pub-950">{ label }</a>
+	} else {
+		<a href={ templ.URL(path) } class="whitespace-nowrap rounded-xl border border-white/10 bg-pub-800 px-4 py-2 font-semibold text-white/70 hover:border-white/30 hover:text-white">{ label }</a>
+	}
+}
+
 // sectionTitle is the heading of a panel.
 templ sectionTitle(title string) {
 	<h2 class="mb-3 font-display text-2xl font-extrabold uppercase tracking-wide text-board-cream">{ title }</h2>

@@ -23,6 +23,8 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/api"
 	"github.com/sj14/darts-o-mat/internal/server/captcha"
 	"github.com/sj14/darts-o-mat/internal/server/frontend/controller"
+	"github.com/sj14/darts-o-mat/internal/server/frontend/presentation"
+	"github.com/sj14/darts-o-mat/internal/server/frontend/presentation/callerimport"
 	"github.com/sj14/darts-o-mat/internal/server/service"
 	"github.com/sj14/darts-o-mat/internal/server/store"
 )
@@ -37,11 +39,22 @@ func main() {
 		pprofAddr        = flag.String("pprof", "", profiling.Usage)
 		logRequests      = flag.Bool("log-requests", false, "log every request (method, path, status, duration), e.g. for debugging")
 		noUpdateCheck    = flag.Bool("no-update-check", false, "don't ask GitHub for the latest release, so the footer never shows a newer version")
+		callerDir        = flag.String("caller-dir", os.Getenv("DARTS_O_MAT_CALLER_DIR"), "optional directory of caller packs and supported ZIPs, prepared at startup (or $DARTS_O_MAT_CALLER_DIR); recordings are not included")
 		// The secret key is better passed in the environment: flags show up in the process list.
 		turnstileSite   = flag.String("turnstile-site-key", os.Getenv("DARTS_O_MAT_TURNSTILE_SITE_KEY"), "site key of a Cloudflare Turnstile widget; with the secret key, registering needs the check (or $DARTS_O_MAT_TURNSTILE_SITE_KEY)")
 		turnstileSecret = flag.String("turnstile-secret-key", os.Getenv("DARTS_O_MAT_TURNSTILE_SECRET_KEY"), "secret key of the Turnstile widget (or $DARTS_O_MAT_TURNSTILE_SECRET_KEY)")
 	)
 	flag.Parse()
+	callers, err := openCallers(*callerDir, func(result callerimport.Report) {
+		log.Printf("caller ZIP %q (%s): %s", result.Input, result.ID, result.Message)
+		if len(result.Silent) > 0 {
+			log.Printf("caller %s: missing phrases remain silent: %s", result.ID, strings.Join(result.Silent, ", "))
+		}
+	})
+	if err != nil {
+		log.Fatalf("caller recordings: %v", err)
+	}
+	defer callers.Close()
 
 	// SIGTERM is how a container or systemd stops the server, Ctrl-C in a terminal.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -68,7 +81,6 @@ func main() {
 
 	var (
 		repo *store.Store
-		err  error
 	)
 	switch *dbType {
 	case "sqlite":
@@ -99,9 +111,16 @@ func main() {
 	}
 	go svc.Listen(ctx)
 	r.Mount("/api", api.New(svc).Routes())
-	r.Mount("/", controller.New(svc).Routes())
+	r.Mount("/", controller.New(svc).WithCallers(callers).Routes())
 
 	serve(ctx, *addr, r)
+}
+
+func openCallers(directory string, report func(callerimport.Report)) (*presentation.Library, error) {
+	if err := callerimport.Prepare(directory, report); err != nil {
+		return nil, err
+	}
+	return presentation.OpenLibrary(directory)
 }
 
 // maxBodySize is the largest request body the server reads.

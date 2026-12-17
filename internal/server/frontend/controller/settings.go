@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/sj14/darts-o-mat/internal/server/auth"
+	"github.com/sj14/darts-o-mat/internal/server/frontend/presentation/callerimport"
 	"github.com/sj14/darts-o-mat/internal/server/frontend/view"
 	"github.com/sj14/darts-o-mat/internal/server/service"
 )
@@ -15,6 +16,10 @@ func (c *Controller) showSettings(w http.ResponseWriter, r *http.Request) {
 		info = view.T(r.Context()).PasswordChanged()
 	}
 	c.renderSettings(w, r, http.StatusOK, "", info)
+}
+
+func (c *Controller) showPresentation(w http.ResponseWriter, r *http.Request) {
+	render(w, r, http.StatusOK, view.PresentationSettings(auth.Account(r.Context()).Username, c.presentationBundles(), callerimport.Starters()))
 }
 
 func (c *Controller) renderSettings(w http.ResponseWriter, r *http.Request, status int, errMsg, info string) {

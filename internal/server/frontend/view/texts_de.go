@@ -18,9 +18,10 @@ func (textsDE) Decimal(f float64) string {
 }
 func (textsDE) Percent(ratio float64) string { return strconv.Itoa(int(math.Round(ratio*100))) + " %" }
 
-func (textsDE) NavStats() string    { return "Statistik" }
-func (textsDE) NavSettings() string { return "Einstellungen" }
-func (textsDE) AccentColor() string { return "Akzentfarbe" }
+func (textsDE) NavStats() string        { return "Statistik" }
+func (textsDE) NavSettings() string     { return "Einstellungen" }
+func (textsDE) SettingsAccount() string { return "Konto" }
+func (textsDE) AccentColor() string     { return "Akzentfarbe" }
 func (textsDE) AccentColorHint() string {
 	return "Deine Farbe auf der Spielseite, z. B. als Rahmen der Karte, wenn du dran bist. Ohne Auswahl richtet sie sich nach deinem Namen."
 }
@@ -37,6 +38,83 @@ func (textsDE) Language() string     { return "Sprache" }
 func (textsDE) SoundOn() string      { return "🔊 Ton an" }
 func (textsDE) SoundOff() string     { return "🔇 Ton aus" }
 func (textsDE) SoundBlocked() string { return "🔈 Für Ton klicken" }
+
+func (textsDE) PresentationTitle() string { return "Töne & Animationen" }
+func (textsDE) PresentationScope() string {
+	return "Diese Einstellungen gelten nur in diesem Browser, nicht für dein Konto oder andere Geräte. Änderungen werden automatisch gespeichert. Vorschauen ändern kein Spiel."
+}
+func (textsDE) PresentationCaller() string     { return "Ansager" }
+func (textsDE) PresentationEffects() string    { return "Toneffekte" }
+func (textsDE) PresentationAnimations() string { return "Animationen" }
+func (textsDE) PresentationEnabled() string    { return "Aktiviert" }
+func (textsDE) PresentationBundle() string     { return "Stil oder Stimme" }
+func (textsDE) PresentationVolume() string     { return "Lautstärke" }
+func (textsDE) PresentationIntensity() string  { return "Stärke" }
+func (textsDE) PresentationSubtle() string     { return "Dezent" }
+func (textsDE) PresentationFull() string       { return "Voll" }
+func (textsDE) PresentationClassic() string    { return "Klassisch" }
+func (textsDE) PresentationQuiet() string      { return "Leise" }
+func (textsDE) PresentationMinimal() string    { return "Schlicht" }
+func (textsDE) PresentationDarts() string      { return "Einzelne Würfe" }
+func (textsDE) PresentationTotals() string     { return "Aufnahmesummen und Überwerfen" }
+func (textsDE) PresentationCheckout() string   { return "Benötigte Restpunkte" }
+func (textsDE) PresentationWins() string       { return "Leg-, Set- und Matchsiege" }
+func (textsDE) PresentationPreview() string    { return "Vorschau" }
+func (textsDE) PresentationNoCaller() string {
+	return "Es sind keine Ansageraufnahmen installiert. Siehe „Ansagerstimmen installieren“ unten oder frage die Person, die diesen darts-o-mat betreibt. Toneffekte und Animationen funktionieren trotzdem."
+}
+func (textsDE) CallerInstallTitle() string { return "Ansagerstimmen installieren" }
+func (textsDE) CallerInstallIntro() string {
+	return "Das übernimmt die Person, die Dateien auf den Computer kopieren kann, auf dem dieser darts-o-mat läuft. Ein Administratorkonto auf der Webseite ist nicht nötig. Spielst du auf dem darts-o-mat von jemand anderem, bitte diese Person darum."
+}
+func (textsDE) CallerInstallSetup() string {
+	return "Einmalig: Auf diesem Computer einen Ordner für Ansager wählen und darts-o-mat beim Start mitteilen, wo er liegt. Dafür gibt es zwei Wege, die dasselbe bewirken; einen davon nutzen (sind beide gesetzt, gilt die Option):"
+}
+func (textsDE) CallerInstallFlag() string {
+	return "Die Option -caller-dir wird an den Befehl angehängt, der darts-o-mat startet:"
+}
+func (textsDE) CallerInstallEnv() string {
+	return "Die Umgebungsvariable DARTS_O_MAT_CALLER_DIR ist eine Einstellung des Computers, Dienstes oder Containers, in dem darts-o-mat gestartet wird; darts-o-mat liest sie beim Start. Das passt zu Diensten und Containern, bei denen man den Befehl nicht selbst eintippt:"
+}
+func (textsDE) CallerInstallDocker() string {
+	return "Mit Docker den Ordner in den Container einbinden und die Variable auf seinen Pfad im Container setzen (zum üblichen docker-run-Befehl hinzufügen):"
+}
+func (textsDE) CallerInstallDownload() string {
+	return "Eine dieser unterstützten ZIP-Dateien herunterladen:"
+}
+func (textsDE) CallerInstallCopy() string {
+	return "Die ZIP-Datei ohne Entpacken direkt in diesen Ansagerordner auf dem Computer kopieren, auf dem darts-o-mat läuft — nicht auf das Gerät, auf dem du spielst. Diese Seite kann keine Dateien hochladen."
+}
+func (textsDE) CallerInstallRestart() string {
+	return "darts-o-mat neu starten, damit die Aufnahmen vorbereitet werden. Dann hierher zurückkehren, Ansager aktivieren, die Stimme wählen und Vorschau drücken. Vorhandene Stimmen und die ursprüngliche ZIP-Datei bleiben erhalten."
+}
+func (textsDE) CallerInstallTerms() string {
+	return "Die Aufnahmen stammen aus der Darts-Caller-Community und werden nicht mit darts-o-mat mitgeliefert. Die Bedingungen der Quelle gelten weiterhin. Erst beim Öffnen eines Downloadlinks wird der Dateianbieter kontaktiert. Fehlende Ansagen bleiben stumm."
+}
+func (textsDE) CallerInstallProject() string { return "Darts-Caller auf GitHub (gepflegtes Projekt)" }
+func (textsDE) CallerInstallCatalogue() string {
+	return "Älterer Darts-Caller-Stimmenkatalog"
+}
+func (textsDE) CallerInstallSupported() string {
+	return "Hier werden nur die drei oben verlinkten ZIP-Dateien unterstützt. Andere Stimmen oder geänderte Archive aus dem größeren Katalog können nicht automatisch vorbereitet werden."
+}
+func (textsDE) PresentationNoJavaScript() string {
+	return "JavaScript wird benötigt, um Browsereinstellungen zu speichern und Vorschauen abzuspielen."
+}
+func (textsDE) PresentationSessionOnly() string {
+	return "Diese Änderungen gelten auf dieser Seite, können in diesem Browser aber nicht gespeichert werden."
+}
+func (textsDE) PresentationSource() string { return "Quelle und Mitwirkende" }
+func (textsDE) PresentationLanguage(language string) string {
+	switch language {
+	case "en":
+		return "Englisch"
+	case "de":
+		return "Deutsch"
+	default:
+		return "Andere Sprache"
+	}
+}
 
 func (textsDE) WithBull() string        { return " mit Bull" }
 func (textsDE) MultiplierSkips() string { return ", Doppel/Triple springen" }

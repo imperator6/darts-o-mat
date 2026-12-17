@@ -4,6 +4,9 @@ Open tasks of the [server](../../cmd/darts-o-mat/README.md). Tasks of the whole 
 
 ## Game page
 
+- Record the phrases the three starter voices lack (set win for all three, generic leg win for Daniel and Vicki); until then those calls are silent (decided 2026-12-16: nothing is better than a substitute "Bull").
+- A custom caller-creation tool (deferred 2026-12-16 to keep the first local integration focused): export phrases for Higgsfield or other generators, import explicit recording mappings, validate and preview, and emit the same caller manifest. Direct provider APIs, browser uploads/shared media storage, non-X01 callers and languages beyond English/German are outside that first integration.
+- Support more starter ZIPs than Joey, Daniel and Vicki (deferred 2026-12-16: startup preparation deliberately recognizes only the three pinned sources; broader catalogue links do not imply compatibility). Live folder discovery remains outside the restart-based setup to avoid a watcher and mutable catalogues.
 - Enter a dart's position with a second click into the board, so darts entered by hand reach the heatmap (left out 2026-11-21: a click on the board enters only the field, without a position).
 
 ## Game modes

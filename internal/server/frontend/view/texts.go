@@ -20,6 +20,7 @@ type Texts interface {
 	NavFriends() string
 	NavBoards() string
 	NavSettings() string
+	SettingsAccount() string
 	AccentColor() string
 	AccentColorHint() string
 	ColorAuto() string
@@ -30,6 +31,43 @@ type Texts interface {
 	SoundOn() string
 	SoundOff() string
 	SoundBlocked() string
+	PresentationTitle() string
+	PresentationScope() string
+	PresentationCaller() string
+	PresentationEffects() string
+	PresentationAnimations() string
+	PresentationEnabled() string
+	PresentationBundle() string
+	PresentationVolume() string
+	PresentationIntensity() string
+	PresentationSubtle() string
+	PresentationFull() string
+	PresentationClassic() string
+	PresentationQuiet() string
+	PresentationMinimal() string
+	PresentationDarts() string
+	PresentationTotals() string
+	PresentationCheckout() string
+	PresentationWins() string
+	PresentationPreview() string
+	PresentationNoCaller() string
+	PresentationNoJavaScript() string
+	PresentationSessionOnly() string
+	PresentationSource() string
+	PresentationLanguage(language string) string
+	CallerInstallTitle() string
+	CallerInstallIntro() string
+	CallerInstallSetup() string
+	CallerInstallFlag() string
+	CallerInstallEnv() string
+	CallerInstallDocker() string
+	CallerInstallDownload() string
+	CallerInstallCopy() string
+	CallerInstallRestart() string
+	CallerInstallTerms() string
+	CallerInstallProject() string
+	CallerInstallCatalogue() string
+	CallerInstallSupported() string
 
 	// Game modes and settings.
 	AroundTheClock() string

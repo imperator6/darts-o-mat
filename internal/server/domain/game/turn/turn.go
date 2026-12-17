@@ -90,6 +90,8 @@ type Log struct {
 	GameID int64
 	// CountTargetAttempts collects the aimed-at field types for completed game statistics.
 	CountTargetAttempts bool
+	// Observe is optional. Ordinary scoring allocates no step history.
+	Observe func(Step)
 }
 
 // Turn returns the order of play for the log's settings.
@@ -114,6 +116,12 @@ func (l Log) Turn(players int) *Turn {
 // when the game and its finished legs and sets were played.
 func (l Log) Replay(t *Turn, dart func(throw.Dart)) error {
 	t.Throwers = make([]int, len(l.Entries))
+	var step Step
+	if l.Observe != nil {
+		t.onWin = func(player int, outcome string) {
+			step.Winner, step.Outcome = player, outcome
+		}
+	}
 	legFrom, setFrom := -1, -1 // the first dart of the current leg and set
 	span := func(from int) Span {
 		return Span{Start: l.Entries[from].CreatedAt, End: t.Times.Game.End}
@@ -127,6 +135,9 @@ func (l Log) Replay(t *Turn, dart func(throw.Dart)) error {
 		}
 		if d.IsDart() && t.Waiting() {
 			t.Takeout()
+		}
+		if l.Observe != nil {
+			step = Step{Index: i, Before: t.position(), Winner: -1}
 		}
 		set, leg := t.Set, t.Leg
 		t.Throwers[i] = -1
@@ -155,7 +166,7 @@ func (l Log) Replay(t *Turn, dart func(throw.Dart)) error {
 			}
 			if t.BullingOff() {
 				t.bullOffNext(t.bull.throw(i, t.Player, d))
-				continue
+				break
 			}
 			t.legWinner, t.setWinner = nil, nil
 			if legFrom < 0 {
@@ -174,6 +185,10 @@ func (l Log) Replay(t *Turn, dart func(throw.Dart)) error {
 				t.Times.Sets = append(t.Times.Sets, span(setFrom))
 				setFrom = -1
 			}
+		}
+		if l.Observe != nil {
+			step.After = t.position()
+			l.Observe(step)
 		}
 	}
 	// A skip, leave or takeout can close even a one-dart visit.
@@ -264,6 +279,7 @@ type Turn struct {
 	legWinner      *int     // who won a leg with the last dart, while the game goes on
 	setWinner      *int     // who won a set with the last dart, while the game goes on
 	bull           *bullOff // nil without bulling off
+	onWin          func(int, string)
 }
 
 // Advance counts a dart thrown; the turn is over after the third dart.
@@ -350,17 +366,22 @@ func (t *Turn) win(i int) afterTakeout {
 	r.SetLegs++
 	winner := i
 	t.legWinner, t.setWinner = &winner, nil
-	if r.SetLegs < t.legs {
-		return nextLeg
+	next, outcome := nextLeg, "leg"
+	if r.SetLegs >= t.legs {
+		r.Sets++
+		if r.Sets >= t.sets {
+			t.Player = i // the winner, once the game is over
+			t.legWinner, t.over = nil, true
+			next, outcome = nothing, "match"
+		} else {
+			t.setWinner = &winner
+			next, outcome = nextSet, "set"
+		}
 	}
-	r.Sets++
-	if r.Sets >= t.sets {
-		t.Player = i // the winner, once the game is over
-		t.legWinner, t.over = nil, true
-		return nothing
+	if t.onWin != nil {
+		t.onWin(i, outcome)
 	}
-	t.setWinner = &winner
-	return nextSet
+	return next
 }
 
 // count counts a dart of the current player.

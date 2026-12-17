@@ -16,13 +16,17 @@
       common = {
         src = lib.fileset.toSource {
           root = ./.;
-          fileset = lib.fileset.unions [
+          fileset = lib.fileset.intersection (lib.fileset.fileFilter
+            (file: !(lib.any (extension: lib.hasSuffix extension (lib.toLower file.name)) [
+              ".wav" ".mp3" ".ogg" ".opus" ".flac" ".m4a" ".aac" ".aif" ".aiff"
+              ".wma" ".webm" ".zip" ".7z" ".rar" ".tar" ".tgz" ".gz" ".bz2" ".xz"
+            ])) ./.) (lib.fileset.unions [
             ./go.mod
             ./go.sum
             ./cmd
             ./internal
             ./tools/linuxpkg/darts-o-cam.desktop
-          ];
+          ]);
         };
         # The module's dependencies, the same for both programs: update it with
         # nix/update-vendor-hash.sh whenever go.sum changes (Renovate's branches get it

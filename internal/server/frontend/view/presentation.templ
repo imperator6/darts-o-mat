@@ -1,0 +1,157 @@
+package view
+
+import "github.com/sj14/darts-o-mat/internal/server/frontend/presentation"
+import "github.com/sj14/darts-o-mat/internal/server/frontend/presentation/callerimport"
+
+templ PresentationSettings(user string, catalogue presentation.Catalogue, starters []callerimport.Starter) {
+	@layout(T(ctx).PresentationTitle(), user) {
+		<div id="presentation-settings" class="mx-auto max-w-3xl" data-session-only={ T(ctx).PresentationSessionOnly() } data-audio-blocked={ T(ctx).SoundBlocked() }>
+			@pageTitle(T(ctx).NavSettings(), "")
+			@settingsNav(pathEffects)
+			<p class="mb-4 max-w-2xl text-white/60">{ T(ctx).PresentationScope() }</p>
+			<noscript>@notice(T(ctx).PresentationNoJavaScript())</noscript>
+			<p data-presentation-status hidden role="status" class="mb-4 text-amber-200"></p>
+			@panel("") {
+				@sectionTitle(T(ctx).PresentationCaller())
+				if len(catalogue.Callers) == 0 {
+					@notice(T(ctx).PresentationNoCaller())
+				}
+				@presentationSwitch("caller", len(catalogue.Callers) == 0)
+				if len(catalogue.Callers) > 0 {
+					@presentationBundle("caller", catalogue.Callers)
+				}
+				@presentationVolume("caller")
+				<fieldset class="mt-4 space-y-1">
+					@checkbox("caller-darts", "caller.categories.darts", "1", false) {
+						{ T(ctx).PresentationDarts() }
+					}
+					@checkbox("caller-totals", "caller.categories.totals", "1", true) {
+						{ T(ctx).PresentationTotals() }
+					}
+					@checkbox("caller-checkout", "caller.categories.checkout", "1", true) {
+						{ T(ctx).PresentationCheckout() }
+					}
+					@checkbox("caller-wins", "caller.categories.wins", "1", true) {
+						{ T(ctx).PresentationWins() }
+					}
+				</fieldset>
+				@presentationPreview("caller", len(catalogue.Callers) == 0)
+				for _, caller := range catalogue.Callers {
+					<details class="mt-4 text-sm text-white/60" data-caller-credits={ caller.ID }>
+						<summary class="cursor-pointer">{ T(ctx).PresentationSource() + ": " + caller.Name }</summary>
+						<p class="mt-2">{ caller.Source.Attribution }</p>
+						if caller.Source.URL != "" {
+							<a href={ templ.URL(caller.Source.URL) } class={ linkClass } target="_blank" rel="noopener noreferrer">{ caller.Source.URL }</a>
+						}
+						if caller.Source.Terms != "" {
+							<p>{ caller.Source.Terms }</p>
+						}
+					</details>
+				}
+				@callerInstallHelp(starters)
+			}
+			@panel("mt-6") {
+				@sectionTitle(T(ctx).PresentationEffects())
+				@presentationSwitch("effects", false)
+				@presentationBundle("effects", catalogue.Effects)
+				@presentationVolume("effects")
+				@presentationPreview("effects", false)
+			}
+			@panel("mt-6") {
+				@sectionTitle(T(ctx).PresentationAnimations())
+				@presentationSwitch("animations", false)
+				@presentationBundle("animations", catalogue.Animations)
+				<label for="animation-intensity" class={ labelClass, "mt-4 block" }>{ T(ctx).PresentationIntensity() }</label>
+				<select id="animation-intensity" name="animations.intensity" class={ inputClass }>
+					<option value="subtle">{ T(ctx).PresentationSubtle() }</option>
+					<option value="full">{ T(ctx).PresentationFull() }</option>
+				</select>
+				@presentationPreview("animations", false)
+				<div data-animation-preview data-sample-bust={ T(ctx).Busted() } class="mt-4 flex min-h-24 items-center justify-center overflow-hidden" aria-live="polite"></div>
+			}
+		</div>
+		<script type="module" src="/presentation/modules/settings.js"></script>
+	}
+}
+
+templ callerInstallHelp(starters []callerimport.Starter) {
+	<details id="caller-install-help" class="mt-4 text-sm text-white/60">
+		<summary class="cursor-pointer font-semibold text-white/80">{ T(ctx).CallerInstallTitle() }</summary>
+		<p class="mt-3">{ T(ctx).CallerInstallIntro() }</p>
+		<ol class="mt-3 list-decimal space-y-3 pl-6">
+			<li>
+				{ T(ctx).CallerInstallSetup() }
+				<ul class="mt-2 list-disc space-y-3 pl-6">
+					<li>
+						{ T(ctx).CallerInstallFlag() }
+						@callerInstallExample(callerFlagExample)
+					</li>
+					<li>
+						{ T(ctx).CallerInstallEnv() }
+						@callerInstallExample(callerEnvExample)
+					</li>
+					<li>
+						{ T(ctx).CallerInstallDocker() }
+						@callerInstallExample(callerDockerExample)
+					</li>
+				</ul>
+			</li>
+			<li>
+				{ T(ctx).CallerInstallDownload() }
+				<ul class="mt-2 list-disc space-y-1 pl-6">
+					for _, starter := range starters {
+						<li><a href={ templ.URL(starter.URL) } class={ linkClass } rel="noreferrer">{ starter.Name + " — " + T(ctx).PresentationLanguage(starter.Language) }</a></li>
+					}
+				</ul>
+			</li>
+			<li>{ T(ctx).CallerInstallCopy() }</li>
+			<li>{ T(ctx).CallerInstallRestart() }</li>
+		</ol>
+		<p class="mt-3">{ T(ctx).CallerInstallTerms() }</p>
+		<p class="mt-3"><a href={ templ.URL(callerimport.ProjectURL) } class={ linkClass } rel="noreferrer">{ T(ctx).CallerInstallProject() }</a></p>
+		<p class="mt-2"><a href={ templ.URL(callerimport.CatalogueURL) } class={ linkClass } rel="noreferrer">{ T(ctx).CallerInstallCatalogue() }</a></p>
+		<p class="mt-2">{ T(ctx).CallerInstallSupported() }</p>
+	</details>
+}
+
+templ callerInstallExample(command string) {
+	<pre class="mt-1 overflow-x-auto rounded bg-black/40 p-2 text-xs whitespace-pre-wrap break-all text-white/80"><code>{ command }</code></pre>
+}
+
+templ presentationSwitch(feature string, unavailable bool) {
+	<label for={ feature + "-enabled" } class="mb-4 flex items-center gap-3">
+		<input id={ feature + "-enabled" } name={ feature + ".enabled" } type="checkbox" checked?={ feature != "caller" } disabled?={ unavailable } class="size-5 accent-emerald-500"/>
+		<span>{ T(ctx).PresentationEnabled() }</span>
+	</label>
+}
+
+templ presentationBundle(feature string, bundles []presentation.Bundle) {
+	<label for={ feature + "-bundle" } class={ labelClass, "block" }>{ T(ctx).PresentationBundle() }</label>
+	<select id={ feature + "-bundle" } name={ feature + ".bundle" } class={ inputClass }>
+		for _, bundle := range bundles {
+			<option value={ bundle.ID }>
+				if feature == "caller" {
+					{ bundle.Name + " — " + T(ctx).PresentationLanguage(bundle.Language) }
+				} else if bundle.ID == "quiet" {
+					{ T(ctx).PresentationQuiet() }
+				} else if bundle.ID == "minimal" {
+					{ T(ctx).PresentationMinimal() }
+				} else {
+					{ T(ctx).PresentationClassic() }
+				}
+			</option>
+		}
+	</select>
+}
+
+templ presentationVolume(feature string) {
+	<label for={ feature + "-volume" } class={ labelClass, "mt-4 flex items-center justify-between" }>
+		<span>{ T(ctx).PresentationVolume() }</span>
+		<output for={ feature + "-volume" } data-volume={ feature }>50%</output>
+	</label>
+	<input id={ feature + "-volume" } name={ feature + ".volume" } type="range" min="0" max="100" step="1" value="50" class="w-full accent-emerald-500"/>
+}
+
+templ presentationPreview(feature string, unavailable bool) {
+	<button type="button" class={ btnSecondary, "mt-4" } data-preview={ feature } disabled?={ unavailable }>{ T(ctx).PresentationPreview() }</button>
+}

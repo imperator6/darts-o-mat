@@ -128,6 +128,70 @@ The footer of every page says "Version … available" when there is a newer rele
 
 If you run several PostgreSQL replicas, stop all old replicas and back up the database before installing the version that changes the statistics column types. Start the new replicas after the backup completes.
 
+## Local caller recordings
+
+Caller recordings are for local development only and are not supplied in downloads.
+Keep downloaded archives, recordings and installed packs in `local/presentation/`
+in your checkout. That folder and audio files anywhere in the repository are
+ignored by Git; container and package builds exclude private media separately.
+Do not add recordings to source, release folders or packages.
+
+There is no redistribution-approval prerequisite for this local-only work, but
+the source's download or voice generator's terms still apply. Keeping a file
+local does not grant unrestricted rights or permission to publish it.
+
+The voices come from the [Darts-Caller community project](https://github.com/Peschi90/darts-caller).
+These three ZIP downloads are supported:
+
+- [Joey — English](https://darts-downloads.peschi.org/soundfiles/en-US-Joey-Male-v9.zip)
+- [Daniel — German](https://darts-downloads.peschi.org/soundfiles/amazon/de-DE-Daniel-Male.zip)
+- [Vicki — German](https://darts-downloads.peschi.org/soundfiles/amazon/de-DE-Vicki-Female.zip)
+
+The [legacy voice catalogue](https://github.com/lbormann/darts-caller/blob/master/assets/caller_profiles.py)
+lists more voices, but other or changed ZIPs are not supported here yet.
+Downloading sends your address to the download host; darts-o-mat never downloads
+voices itself.
+
+1. Whoever runs darts-o-mat creates a caller folder on the **computer running
+   darts-o-mat**, not just on the phone or computer used to play. In a checkout,
+   use `local/presentation/callers`.
+2. Set `-caller-dir local/presentation/callers` when starting darts-o-mat, or set
+   the environment variable `DARTS_O_MAT_CALLER_DIR` to that folder. This is a
+   one-time operator setting, not a web-admin permission.
+3. Copy one or more of the downloaded ZIPs directly into that folder. **Do not
+   unpack them.** Restart darts-o-mat; it prepares the voices before opening.
+4. Open **Settings → Sounds & animations**, enable **Caller**, select a voice and
+   press **Preview**. The settings page has the same download links and steps.
+
+The server's user account needs permission to read the ZIPs and create folders
+and files there. Caller storage must support hard links (e.g. NTFS, ext4 or APFS).
+The original ZIPs are kept; existing voice folders are never replaced.
+Missing phrases (such as a set win) stay silent and are listed in the startup log.
+Without a caller folder, sound effects and animations still work normally.
+
+For a container, mount the folder read-write and set its path **inside** the
+container, alongside your usual database options:
+
+```sh
+--mount type=bind,source=/srv/darts-callers,target=/callers \
+--env DARTS_O_MAT_CALLER_DIR=/callers
+```
+
+Create `/srv/darts-callers` first and give the container's user write permission.
+For a system service, give its service account that permission and allow the
+folder in any filesystem sandbox.
+
+If preparation fails, read the startup log, finish copying the supported ZIP,
+check permissions and restart. An interrupted, incomplete voice folder is never
+advertised: move that folder aside before retrying. Do not remove a working
+voice folder or another process's files. Repeated starts leave installed voices
+and ZIPs unchanged; deleting a ZIP does not uninstall a voice.
+
+With several replicas, prepare once with a single writer before rollout, then
+give every replica the same prepared folders (read-only is fine). Do not have
+several replicas prepare a shared folder at once. There is no live folder watch:
+new ZIPs and changed recordings take effect after restart.
+
 ## Playing
 
 1. On your first visit create an account ("Register"). Every account is also your player. You may enter an email address; it is optional, nothing is sent to it yet, and you can change or remove it under "Settings". The first account is an **admin** of the server: under "Settings" → "Open administration" it closes the registration once everybody has an account (e.g. if darts-o-mat is publicly reachable), turns the "I am not a robot" check off and on again if the server has its keys, writes the imprint and the privacy policy, which every page links at the bottom (until they have a text, they say that there is none yet), and can make other accounts admins (by their username) or take the role away again. It shows statistics of the server at the top (accounts, active players, games, darts, boards). It also lists the accounts (the newest, or found by username or email) with when they registered and were last active, and can disable an account (it can't log in anymore until enabled again) or delete it; admins first lose their role. The last admin can't give it up.
@@ -137,7 +201,7 @@ If you run several PostgreSQL replicas, stop all old replicas and back up the da
 4. Enter every throw: click the field on the drawn board, or the black ring around it for a miss (it shows as e.g. "M7", beside the 7, like the misses the cameras locate). On a phone the rings are small: "Show keypad" swaps the board for keys, and "Show dartboard" swaps it back; each device remembers its choice. On the keypad first choose single, double or triple, then tap the number – the keys then read e.g. "D20" or "T20". For the bull "Bull" (with "Double" it becomes "Bullseye"; there is no triple bull), for misses "Miss". All players with an account can enter throws on their own device.
    The next dart tile has a moving dashed border in the current player's color to show which throw is expected, also when it shows a suggested checkout. It stops while waiting for the darts to be pulled.
 5. Mistyped or misdetected? Tap the dart in the running visit or in the history and choose what was really hit, on the keys or on the board. "Undo last dart" undoes the last dart.
-6. After a visit every device shows what it scored, large over the board. The game page plays sounds for hits, misses, busts and 180; toggle them at the top with "🔊 Sound on". Browsers only allow sounds once you have clicked or tapped the page. If the top says "🔈 Click for sound", click it – important when the cameras enter the throws and you don't touch anything else.
+6. After a visit every device shows what it scored, large over the board. Sounds, the caller and animations are set per browser under **Settings → Sounds & animations** (your name in the top bar, then the "Sounds & animations" tab): sound effects and animations are on by default (subtle animations, 50 % volume), the caller is off until you switch it on and install a voice (see above). The caller can announce darts (off by default), visit totals, checkouts and wins; each has its own switch. Effect bundles are "Classic" and "Quiet"; animation bundles "Classic" and "Minimal", at "Subtle" or "Full" intensity (a system setting for reduced motion always keeps it subtle). Every section has a **Preview**. The choices stay in this browser and are not sent to the server, so each device can differ. The top of the game page keeps "🔊 Sound on"/"🔇 Sound off" as a quick mute of all audio without changing your other choices. Browsers may require a click or tap on each new game page before allowing sounds; this does not mean your saved sound choice was turned off. If the top says "🔈 Click for sound", click it – important when the cameras enter the throws and you don't touch anything else. Throws that happened while the page was hidden, offline or not yet unlocked, and corrections or undone darts, are never announced afterwards.
 7. When a game is over, the last dart can still be corrected for a while, e.g. if the cameras got it wrong: until one of the players starts or joins another game or tournament, or for one minute after the last dart. In a tournament the winner goes on at once; starting the next match makes the earlier results final.
    For another round with the same settings, press "Rematch" on the banner: your players sit in the new game on the same boards, the others of the game get an invitation (also if you aren't friends) and see the button turn into "To the rematch". Against your guests alone it starts right away.
 8. Had enough? Everybody can leave with "Leave game" (you leave with your guests): the others play on without you, and the game ends if fewer than two players would be left (in free throw one player may go on alone). When your leaving ends the game, in a game of one account alone or with only two players left, the button says "Abort game"; the game stays in the list but doesn't count in the statistics. In free throw the button says "End" once only your players are left, and your darts stay in your heatmap. All players of a game are equal: nobody is the host, everybody enters the darts of their own players.

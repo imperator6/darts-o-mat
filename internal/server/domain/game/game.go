@@ -388,16 +388,22 @@ type State interface {
 
 // Play replays the game's log (darts and takeouts, as stored) and returns its state.
 func (g Game) Play(entries []throw.Dart) (State, error) {
-	return g.play(entries, false)
+	return g.play(entries, false, nil)
 }
 
 // PlayForStats also collects the attempt breakdown in target games.
 func (g Game) PlayForStats(entries []throw.Dart) (State, error) {
-	return g.play(entries, true)
+	return g.play(entries, true, nil)
 }
 
-func (g Game) play(entries []throw.Dart, countTargetAttempts bool) (State, error) {
-	log := turn.Log{Entries: entries, PlayerIDs: g.PlayerIDs(), WaitForTakeout: g.WaitsForTakeout(), Legs: g.Legs, Sets: g.Sets, BullOff: g.BullOff, RoundLimit: g.RoundLimit, GameID: g.ID, CountTargetAttempts: countTargetAttempts}
+// PlayObserved uses the same rules as Play and optionally reports a small cursor
+// after each entry. It does not replay prefixes or retain historical score states.
+func (g Game) PlayObserved(entries []throw.Dart, observe func(turn.Step)) (State, error) {
+	return g.play(entries, false, observe)
+}
+
+func (g Game) play(entries []throw.Dart, countTargetAttempts bool, observe func(turn.Step)) (State, error) {
+	log := turn.Log{Entries: entries, PlayerIDs: g.PlayerIDs(), WaitForTakeout: g.WaitsForTakeout(), Legs: g.Legs, Sets: g.Sets, BullOff: g.BullOff, RoundLimit: g.RoundLimit, GameID: g.ID, CountTargetAttempts: countTargetAttempts, Observe: observe}
 	if g.BullOffCloser != nil {
 		if i := slices.Index(g.PlayerIDs(), *g.BullOffCloser); i >= 0 {
 			log.BullOffCloser = &i

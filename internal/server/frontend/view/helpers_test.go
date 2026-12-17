@@ -371,13 +371,6 @@ func TestCricketDartsWithoutMarksMiss(t *testing.T) {
 	if hit, counted := targetResult(v, dead); hit || !counted {
 		t.Errorf("a dart without marks = %v, %v; want a counted miss", hit, counted)
 	}
-	if got := soundKind(v); got != "triple" {
-		t.Errorf("sound of a triple that scored = %q, want triple", got)
-	}
-	v.Darts = []throw.Dart{scored, dead}
-	if got := soundKind(v); got != "miss" {
-		t.Errorf("sound of a dart without marks = %q, want miss", got)
-	}
 }
 
 func TestLastTurnOfCricket(t *testing.T) {

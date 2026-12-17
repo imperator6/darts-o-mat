@@ -16,6 +16,7 @@ templ Settings(acc account.Account, p player.Player, guests []player.Player, las
 	@layout(T(ctx).NavSettings(), acc.Username) {
 		<div class="mx-auto max-w-3xl">
 			@pageTitle(T(ctx).NavSettings(), "")
+			@settingsNav(pathSettings)
 			@errorAlert(errMsg)
 			@notice(info)
 			@panel("") {

@@ -161,7 +161,7 @@ templ QuickMatchCheck(gameID int64, after time.Duration) {
 
 // lobby turns into the board once the game starts, pushed by the server.
 templ lobby(v service.GameView, errMsg string) {
-	<div id="board" sse-swap="board" hx-swap="outerHTML" data-sound={ soundKind(v) } data-sound-id={ soundID(v) }>
+	<div id="board" sse-swap="board" hx-swap="outerHTML" data-presentation={ presentationSnapshot(v) }>
 		@gameTitle(v, nil, false, false)
 		@errorAlert(errMsg)
 		if service.IsQuickMatch(v.Game) && v.CanThrow {
@@ -219,7 +219,7 @@ templ scores(v service.GameView, errMsg string, editing *throw.Dart, adding bool
 	{{ keypad := keypadShown(ctx, v, p, editing, adding) }}
 	// hx-sync drops a request from anything inside (keypad, board, undo, …) while another
 	// one is running, so a double tap or a tap on a dart and on undo together don't both count.
-	<div id="board" sse-swap="board" hx-swap="outerHTML" hx-sync="this:drop" data-sound={ soundKind(v) } data-sound-id={ soundID(v) }>
+	<div id="board" sse-swap="board" hx-swap="outerHTML" hx-sync="this:drop" data-presentation={ presentationSnapshot(v) }>
 		@errorAlert(errMsg)
 		if v.HasLeft {
 			<div class="mb-4 rounded-2xl border border-white/15 bg-pub-800 px-4 py-3 text-white/70" role="status">{ T(ctx).YouLeft() }</div>
@@ -483,7 +483,7 @@ templ targetMarks(targets []boardGoal) {
 
 // visitScoreView shows the score of the visit that just finished large over the board: it
 // fades in and slowly out (visitScoreClasses), only when the board comes in with that dart
-// new (effect-transient, see sounds.js). It sits in the board's column, which is relative,
+// new (effect-transient, see game.js). It sits in the board's column, which is relative,
 // and takes no clicks. A dark outline around the letters (text-outline) keeps it legible on
 // the cream fields; the label shrinks to the board's width (fitText).
 templ visitScoreView(v service.GameView, p progress) {

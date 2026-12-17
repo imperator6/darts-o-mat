@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -13,22 +14,32 @@ import (
 	"github.com/sj14/darts-o-mat/internal/common/static"
 	"github.com/sj14/darts-o-mat/internal/server/auth"
 	"github.com/sj14/darts-o-mat/internal/server/domain/page"
+	"github.com/sj14/darts-o-mat/internal/server/frontend/assets"
+	"github.com/sj14/darts-o-mat/internal/server/frontend/presentation"
 	"github.com/sj14/darts-o-mat/internal/server/frontend/view"
 	"github.com/sj14/darts-o-mat/internal/server/service"
 )
 
 type Controller struct {
-	svc *service.Service
+	svc     *service.Service
+	callers *presentation.Library
 }
 
 func New(svc *service.Service) *Controller {
 	return &Controller{svc: svc}
 }
 
+// WithCallers installs the optional, startup-validated local recording library.
+func (c *Controller) WithCallers(callers *presentation.Library) *Controller {
+	c.callers = callers
+	return c
+}
+
 func (c *Controller) Routes() http.Handler {
 	r := chi.NewRouter()
 	r.Use(i18n.Middleware)
 	r.Handle("/static/*", http.StripPrefix("/static/", http.FileServerFS(static.FS)))
+	r.Get("/presentation/modules/{name}", assets.ServeModule)
 	r.Get("/login", c.showLogin)
 	r.Post("/login", c.login)
 	r.Get("/register", c.showRegister)
@@ -50,9 +61,12 @@ func (c *Controller) Routes() http.Handler {
 
 		r.Get("/", c.home)
 		r.Get("/training/goal", c.trainingGoal)
+		r.Get("/presentation/catalogue", c.presentationCatalogue)
+		r.Get("/presentation/callers/{caller}/{token}", c.presentationClip)
 		r.Get("/home/friends", c.showHomeFriends)
 		r.Post("/language", c.setLanguage)
 		r.Get("/settings", c.showSettings)
+		r.Get("/effects", c.showPresentation)
 		r.Post("/settings/color", c.setColor)
 		r.Post("/settings/email", c.setEmail)
 		r.Post("/settings/invisible", c.setInvisible)
@@ -105,6 +119,28 @@ func (c *Controller) Routes() http.Handler {
 		r.Get("/bots/strength", c.showBotStrength)
 	})
 	return r
+}
+
+func (c *Controller) presentationCatalogue(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "private, no-store")
+	json.NewEncoder(w).Encode(c.presentationBundles())
+}
+
+func (c *Controller) presentationBundles() presentation.Catalogue {
+	if c.callers != nil {
+		return c.callers.Catalogue()
+	}
+	catalogue, _ := presentation.NewCatalogue(nil)
+	return catalogue
+}
+
+func (c *Controller) presentationClip(w http.ResponseWriter, r *http.Request) {
+	if c.callers == nil {
+		http.NotFound(w, r)
+		return
+	}
+	c.callers.ServeClip(w, r, chi.URLParam(r, "caller"), chi.URLParam(r, "token"))
 }
 
 // loggedOut answers requests of logged-out users: the start page shows the landing page,

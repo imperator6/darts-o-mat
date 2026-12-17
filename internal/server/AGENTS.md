@@ -234,10 +234,149 @@ Shared design rules (Tailwind, building blocks, performance): [root AGENTS.md �
 
 ## Sounds
 
-`static/sounds.js` generates the sounds with the Web Audio API (no audio files) – one of the two custom JavaScript files (the other is `connection.js`, see [camera connection → lost connection](#camera-connection)), because htmx can't play sounds. Every sound goes through one bus (`volume` = 3, then a `DynamicsCompressor` as a limiter against clipping): to change the loudness change `volume`, not every sound's `gain`.
+### Private caller media
 
-- The server marks `#board` with `data-sound` (kind of the last log entry: dart, double, triple, bull, hit, miss, bust, 180, win, takeout; `view.soundKind`; in Around the Clock and segment training every dart off the target is `miss`, in Cricket every dart without a mark, not only a real miss; a dart that scored a mark keeps its own sound) and `data-sound-id` (its ID). A sound plays on every swap of the board if the ID is greater than before – so for darts from this device, other devices and the camera; if the ID is smaller, something was undone (own sound `undo`). Loading and correcting (same ID) make no sound. On/off in the header of the game page, stored in `localStorage`.
-- Browsers only play after an interaction with the page (autoplay block; click, tap or key – `pointerdown`/`keydown` unlock, not only `click`). Until then the `AudioContext` is `suspended` and sounds get lost – exactly in camera games on a freshly loaded page where nobody touches the page. Therefore the page already creates the context on load and the button then shows "🔈 Click for sound" (amber); clicking it only unlocks instead of turning off (`unlocking`, because `pointerdown` comes before the `click`). The block can't be turned off from the page (only via browser setting, e.g. Firefox "Allow audio and video autoplay" for the site).
+Caller recordings are local-development data, not distributable application
+assets. `local/presentation/` holds downloads, source archives and installed
+packs; Git ignores that whole directory and audio extensions anywhere in the
+repository, case-insensitively. `.dockerignore`, the Nix source fileset and
+`.helmignore` independently exclude audio and source archives from build
+inputs. Release tools package explicit files, not a checkout or caller
+directory. Caller media must not be embedded in either program or copied into
+release staging folders. Source metadata records origin and supplied terms,
+not inferred permission. Local integration has no redistribution-basis gate;
+applicable download/generation terms still apply.
+
+#### Caller manifest and catalogue
+
+`frontend/presentation.Manifest` is the provider-independent local pack format.
+Each pack has a `manifest.json`: `version` (1), stable lowercase `id`, display
+`name`, primary `language` (`en`, `de`, …), `source`, `tokens`, `cues` and
+`preview`. `source` records `url`, the original archive's `sha256`,
+`attribution`, supplied `terms` when available, and `conversion` identifying the
+converter/settings. It is provenance, not a redistribution license.
+
+`tokens` maps stable token IDs to pack-relative MP3 or WAV filenames, for example
+`"number-170": "audio/170.mp3"`. `cues` maps semantic cue IDs to ordered token
+IDs, for example `"checkout.170": ["require", "number-170"]`; at most eight
+tokens form a cue. `preview` lists one to eight existing cue IDs in playback
+order. Paths use forward slashes and portable ASCII filenames, never absolute
+paths, traversal, links, URLs, query strings or Windows device names. Filesystem
+discovery/serving must additionally prevent links from escaping the pack.
+
+`CallerCues` is the vocabulary: `total.0` through `total.180`,
+`checkout.1` through `checkout.180`, `dart.s1` through `dart.s20` and likewise
+`dart.dN`/`dart.tN`, `dart.miss`, `dart.bull`, `dart.bullseye`, `bust`, `win.leg`,
+`win.set` and `win.match`. A checkout mapping does not imply eligibility: the
+game's checkout rules decide whether it is used. A pack maps only the cues it has a
+recording for; a cue without a mapping plays nothing (no substitute phrase, no
+notice on the settings page). Adding a recording later needs no change to cue
+identities. Optional additional cues are skipped when absent.
+
+The later creation tool exports phrases for these cue IDs, imports recordings
+through explicit token/filename mappings and emits the same manifest. Playback
+never depends on source CSV row order or a speech provider. Manifest JSON is
+limited to 1 MiB and rejects unsupported versions, unknown fields, missing
+tokens, unsafe paths and a missing preview cue. `NewCatalogue` advertises only validated
+installed callers, rejecting duplicate caller IDs. Caller language is pack
+data, independent of interface language. Its independent built-in effects
+(`classic`, `quiet`) and animation (`classic`, `minimal`) catalogues select only
+application-owned treatments; their names are translation keys. Nothing in a
+bundle specifies scoring, trigger policy or executable behavior.
+
+`frontend/presentation/callerimport` owns the pinned starter registry (`Starters`,
+`StarterByID`), checksum recognition and conversion (`Convert`) and installation
+(`Install`) and offline startup preparation (`Prepare`). It imports presentation's manifest types; presentation does not import
+the child package. The supported sources are Joey (English), Daniel and Vicki
+(German); filenames do not establish identity. The registry returns copies.
+`tools/caller` reuses this package and downloads only with explicit `-download`;
+the importer has no network access. The manifest format stays independent of
+these source archives. BOM/semicolon CSV source rows correspond to alphabetically
+sorted audio; duplicate event
+variants select the first row, including `+N` variants. Archive paths, links,
+case-ambiguous names, row/file counts, expansion and content types are checked
+before installation. Only mapped vocabulary is copied, with deterministic
+tokens and source provenance; source paths are never extracted. Installation
+uses unique, importer-owned staging in the configured root, claims a new stable
+ID directory exclusively, and hard-links complete files into it, with the
+manifest last. Pending staging manifests are not named `manifest.json`.
+No installed directory, link or existing file is replaced. Cleanup removes only
+the current attempt's staging; an interrupted final claim stays unadvertised
+until its operator moves it aside. Storage must support hard links.
+A cue whose source phrase is missing is left out of
+the manifest and reported as `SILENT`. No source
+application, Autodarts connection, speech service or Python is needed.
+
+#### Serving and cost
+
+`-caller-dir` (`$DARTS_O_MAT_CALLER_DIR`) names the folder of packs and source ZIPs.
+Before `presentation.OpenLibrary`, `callerimport.Prepare` scans immediate regular
+ZIP files, case-insensitively and in sorted order, and recognizes their pinned
+content hashes regardless of filename. Inputs are processed sequentially with
+bounded reads: 160 MiB compressed, 512 MiB expanded per archive, 50,000 entries,
+ratio 200 above 1 MiB, 4 MiB CSV and 20 MiB per clip. Source ZIPs remain untouched;
+installed IDs are skipped without writes, including on read-only storage.
+Per-input failures and silent cues are logged with retry guidance; they do not
+stop other packs or games. An inaccessible configured root or invalid installed
+manifest remains a startup error. An empty setting does no filesystem work.
+There is no watcher, application download, browser upload or web install action.
+The settings help is read-only for every authenticated account and uses the
+shared starter registry; no resolved filesystem path is sent to the browser.
+Replicas use a single preparation writer before rollout and identical prepared
+packs on every replica; serving needs no writable storage or database state.
+`presentation.OpenLibrary` validates installed packs once at startup. The
+server serves only validated clips by caller and token (`/presentation/callers/{caller}/{token}`,
+login required) and the embedded modules (`assets`, `*.js` only) at
+`/presentation/modules/`; the catalogue (`/presentation/catalogue`) lists installed
+callers. Clips are loaded lazily by the browser, one clip is at most 20 MiB encoded
+and the decoded cache is bounded to 32 MiB (`decodedCacheLimit`), oldest first.
+Because only `*.js` is embedded, the binary and the camera's static files are the same
+with or without recordings.
+
+Measured with the three starter packs: sources 69 MB (Joey), 95 MB (Daniel) and
+104 MB (Vicki); installed audio 1.78 MB in 228 files, 1.72 MB in 227 and 1.86 MB in
+227; a pack's preview loads four clips, 27 KB (Joey), 29 KB (Daniel), 31 KB (Vicki).
+A container build with the packs in the checkout transfers a 65 kB context, and the
+image is 37 MB.
+
+#### Presentation snapshot
+
+The board (`#board`, in the lobby and in every variant of the scores) carries one
+attribute, `data-presentation`: the JSON of `presentation.Derive(GameView)`, built by
+`view.presentationSnapshot` and escaped by templ as a plain attribute value. Every
+response that renders `view.Board`, `BoardEditing` or `BoardAdding` (page, SSE, htmx
+actions, API-, camera- and bot-made darts alike) therefore carries the same snapshot
+of the stored game; it holds only ids and cue names, no player names.
+`game.Game.PlayObserved` replays the log with a `turn.Step` observer, so the facts come
+from the same scoring, out-mode and checkout rules as the game: nothing is scored twice.
+
+- `Entry` per log entry: `Key` (identifies the entry), `Prefix` (fingerprint of everything
+  before it) and its `Facts` (`dart-thrown`, `visit-completed`, `bust`, `takeout`,
+  `<outcome>-won`, `turn-started`) with the effect, caller cue (`Caller`, `Category`
+  `darts`/`totals`/`checkout`/`wins`), score and remaining. Visit, bust, checkout and
+  leg/set/match facts exist for X01 only; other modes have dart, takeout, win and turn
+  facts, and a bull-off has no X01 facts.
+- `Epoch` changes when the game's settings, players, takeout mode, bull-off closer or
+  aborted state change; `Lifecycle` holds the
+  `turn-started` fact (with the checkout call) of a started game with an empty log, and
+  `CheckoutReady` says whether a turn may be announced now (not while waiting for the
+  takeout or in a bull-off); `Anchor` is set, leg, round and current player.
+- The adapter (`assets/reconciler.js`, `policy.js`, `game.js`) compares the old and new
+  snapshot: an unchanged prefix means the new entries are the news, in order (merged
+  appends give every fact); anything else (first view, other game, undo, correction)
+  is consumed silently. It decides what is heard and seen, local to the browser.
+
+Measured on an X01 game of four players with mixed visits: 250 darts take 0.67 ms
+(2.7 µs per dart) and 118 kB of JSON, 1000 darts 3.3 ms (3.3 µs per dart) and 472 kB; the
+payload grows linearly with the log (`BenchmarkDerive`, `TestSnapshotPayloadIsLinear`).
+
+### Synthesized effects
+
+The presentation modules in `frontend/assets` (served at `/presentation/modules/`) generate the effects with the Web Audio API (`synthesizer.js`, no audio files) and play the optional caller clips. htmx can't play sounds, so `game.js` (loaded by the layout) is the game page's script besides `connection.js` (see [camera connection → lost connection](#camera-connection)). Caller and effects have separate gains behind one limiter; effects are ducked to a quarter while the caller speaks.
+
+- **Live cues** come from the board's `data-presentation` snapshot. `reconciler.js` compares it with the last one: a first view, another game, a hidden tab or a lost connection is a silent baseline; an exact prefix dispatches the new unconsumed facts in order (a ledger of consumed fact IDs prevents repeats); a removed or changed entry (undo, correction) cancels queued speech and transient visuals and is consumed silently. `policy.js` picks one effect per entry (outcome, bust, 180, high score, dart) and the strongest enabled call (win, total, dart; a disabled category falls back), and keeps the speech queue serial with at most 8 waiting calls, a 5 s start age and no interruption of a playing call. A checkout requirement is spoken only while its turn still throws. Nothing is queued before the autoplay unlock.
+- The quick mute at the top of the page is a master mute; it never changes the saved channel settings. Preferences live in `localStorage` (`darts-o-mat-presentation`) and are edited on `/effects` ("Sounds & animations"). The settings area has a tab bar (`settingsNav` in `view/ui.templ`) with **Account** (`/settings`: color, email, password, appearing offline, deleting the account) and **Sounds & animations** (`/effects`); the username in the top bar is the only entry point, and `/settings/presentation` no longer exists.
+- Browsers can require an interaction with each new page before playing (autoplay block; click, tap or key – `pointerdown`/`keydown` unlock, not only `click`). Until then the `AudioContext` is `suspended` and sounds get lost – exactly in camera games on a freshly loaded page where nobody touches the page. `sound-controls.js` creates the context on load and attempts to resume it; if blocked, the button shows "🔈 Click for sound" (amber). Clicking a blocked button only unlocks, without changing saved mute or channel choices. The button handles its own gesture, excluding it from the document's earlier `pointerdown`/`keydown` handler so the following click cannot accidentally mute. The block can't be turned off from the page (only via browser setting, e.g. Firefox "Allow audio and video autoplay" for the site).
 - The built-in browser of the Claude app (Electron) has no block; for testing, inject an `AudioContext` that stays silent until `navigator.userActivation`.
 
 ## Camera connection

@@ -48,11 +48,11 @@
   --color-pub-800: oklch(25% 0.016 260);
   --color-pub-700: oklch(33% 0.018 260);
 
-  /* --fresh-delay: see sounds.js. */
+  /* --fresh-delay: see game.js. */
   --animate-dart-in: dart-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) var(--fresh-delay, 0ms) both;
   --animate-shake: shake 0.5s ease-in-out both;
   /* The score of a finished visit over the board (visitScoreView), a 180 with celebrate:
-     both as long as freshFor in sounds.js. */
+     both as long as freshFor in game.js. */
   --animate-celebrate: celebrate 2.5s ease-out var(--fresh-delay, 0ms) both;
   --animate-visit-score: visit-score 2.5s ease-out var(--fresh-delay, 0ms) both;
   /* The target on the board lights up and fades again (opacity only, see Performance). */
@@ -267,11 +267,31 @@
   }
 }
 
-/* The effects of the log's last entry play only on a fresh board (data-fresh, see sounds.js). */
-#board:not([data-fresh]) .effect-transient {
+/* The effects of the log's last entry play only on a fresh board (data-fresh, see
+   game.js); an outcome (data-outcome) replaces the visit's celebration. */
+#board:not([data-fresh]) .effect-transient,
+#board[data-outcome] .effect-transient {
   display: none;
 }
 
 #board:not([data-fresh]) .animate-dart-in {
   animation: none;
+}
+
+/* Animation bundles and intensity (game.js sets them on <html>): off removes the
+   transient treatments only, banners stay; minimal drops the large score overlay. */
+[data-animations="off"] .effect-transient {
+  display: none;
+}
+
+[data-animations="off"] .animate-dart-in {
+  animation: none;
+}
+
+[data-animations="minimal"] .effect-transient {
+  display: none;
+}
+
+[data-intensity="subtle"] .effect-transient {
+  transform: scale(0.75);
 }

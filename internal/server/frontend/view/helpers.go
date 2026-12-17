@@ -605,47 +605,6 @@ func turnClockStyle(elapsed, total float64) templ.SafeCSS {
 	return templ.SafeCSS(fmt.Sprintf("animation-duration:%.1fs;animation-delay:-%.1fs", total, elapsed))
 }
 
-// soundKind returns which sound the last entry of the game's log makes (see
-// static/sounds.js); soundID tells the page whether that entry is new.
-func soundKind(v service.GameView) string {
-	if len(v.Darts) == 0 {
-		return ""
-	}
-	last, c := v.Darts[len(v.Darts)-1], v.Common()
-	if last.Leave || last.Skip {
-		return ""
-	}
-	if event := latestTurnEvent(v); event != "" && !c.GameOver {
-		return event
-	}
-	hit, counted := targetResult(v, last)
-	switch {
-	case last.Takeout:
-		return "takeout"
-	case c.GameOver || c.LegWinner != nil:
-		return "win"
-	case last.Segment == dartboard.Miss || counted && !hit:
-		return "miss"
-	case hit && (v.Game.Mode == game.ModeAroundTheClock || v.Game.Mode == game.ModeSegmentTraining): // in cricket a scoring dart keeps its own sound
-		return "hit"
-	case last.Segment.IsBull():
-		return "bull"
-	case last.Segment == dartboard.Triple:
-		return "triple"
-	case last.Segment == dartboard.Double:
-		return "double"
-	}
-	return "dart"
-}
-
-// soundID is the id of the last entry of the game's log, 0 without one.
-func soundID(v service.GameView) string {
-	if len(v.Darts) == 0 {
-		return "0"
-	}
-	return strconv.FormatInt(v.Darts[len(v.Darts)-1].ID, 10)
-}
-
 // checkoutSuggestion is how the current player can finish with the darts left in the
 // turn (X01 only), nil if that isn't possible.
 func checkoutSuggestion(v service.GameView, p progress) []throw.Dart {

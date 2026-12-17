@@ -8,3 +8,19 @@
 /darts-o-cam.app
 # Linux packages of darts-o-cam (go run ./tools/linuxpkg)
 /dist/
+
+# Private caller downloads, source archives, manifests and installed packs.
+/caller_voices
+
+# Recordings stay local, regardless of directory or filename case.
+*.[wW][aA][vV]
+*.[mM][pP]3
+*.[oO][gG][gG]
+*.[oO][pP][uU][sS]
+*.[fF][lL][aA][cC]
+*.[mM]4[aA]
+*.[aA][aA][cC]
+*.[aA][iI][fF]
+*.[aA][iI][fF][fF]
+*.[wW][mM][aA]
+*.[wW][eE][bB][mM]
