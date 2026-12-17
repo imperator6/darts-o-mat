@@ -353,9 +353,12 @@ from the same scoring, out-mode and checkout rules as the game: nothing is score
 - `Entry` per log entry: `Key` (identifies the entry), `Prefix` (fingerprint of everything
   before it) and its `Facts` (`dart-thrown`, `visit-completed`, `bust`, `takeout`,
   `<outcome>-won`, `turn-started`) with the effect, caller cue (`Caller`, `Category`
-  `darts`/`totals`/`checkout`/`wins`), score and remaining. Visit, bust, checkout and
-  leg/set/match facts exist for X01 only; other modes have dart, takeout, win and turn
-  facts, and a bull-off has no X01 facts.
+  `darts`/`totals`/`checkout`/`wins`), score and remaining. Dart, win and turn facts exist
+  in every mode. A dart that didn't count (beside the target, a Cricket dart without a
+  mark) has no caller cue. Visit totals come from X01 and Cricket (points), busts and
+  checkout requirements from X01 only; in Around the Clock and segment training the
+  `checkout` category carries the player's next target (the number's recording, spoken
+  for the turn that is up like a checkout). A bull-off has none of these.
 - `Epoch` changes when the game's settings, players, takeout mode, bull-off closer or
   aborted state change; `Lifecycle` holds the
   `turn-started` fact (with the checkout call) of a started game with an empty log, and

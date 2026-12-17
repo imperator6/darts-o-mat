@@ -151,6 +151,23 @@ func TestSnapshotRoundLimitAndSkip(t *testing.T) {
 	}
 }
 
+func TestSnapshotCallsInOtherModes(t *testing.T) {
+	t.Parallel()
+	g := snapshotGame(501)
+	g.Mode, g.Rules = game.ModeAroundTheClock, &aroundtheclock.Settings{}
+	s := deriveTest(t, g, snapshotDart(1, 1, dartboard.Single), snapshotDart(2, 20, dartboard.Triple))
+	if f := s.Entries[0].Facts[0]; f.Caller != "dart.s1" || f.Category != "darts" {
+		t.Fatalf("target hit: %+v", f)
+	}
+	if f := s.Entries[1].Facts[0]; f.Caller != "" {
+		t.Fatalf("target miss is spoken: %+v", f)
+	}
+	next := deriveTest(t, g).Lifecycle[0]
+	if next.Caller != "dart.s1" || next.Category != "checkout" || next.Anchor == "" {
+		t.Fatalf("next target: %+v", next)
+	}
+}
+
 func TestSnapshotOtherModesAndBullOff(t *testing.T) {
 	t.Parallel()
 	g := snapshotGame(501)

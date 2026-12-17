@@ -57,7 +57,7 @@ func (textsDE) PresentationQuiet() string      { return "Leise" }
 func (textsDE) PresentationMinimal() string    { return "Schlicht" }
 func (textsDE) PresentationDarts() string      { return "Einzelne Würfe" }
 func (textsDE) PresentationTotals() string     { return "Aufnahmesummen und Überwerfen" }
-func (textsDE) PresentationCheckout() string   { return "Benötigte Restpunkte" }
+func (textsDE) PresentationCheckout() string   { return "Restpunkte und nächstes Ziel" }
 func (textsDE) PresentationWins() string       { return "Leg-, Set- und Matchsiege" }
 func (textsDE) PresentationPreview() string    { return "Vorschau" }
 func (textsDE) PresentationNoCaller() string {

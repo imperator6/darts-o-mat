@@ -242,7 +242,7 @@ func TestSnapshotTakeoutDoesNotAnnounceEarly(t *testing.T) {
 	}
 }
 
-func TestSnapshotOtherModesHaveNoX01Facts(t *testing.T) {
+func TestSnapshotOtherModesHaveNoX01Rules(t *testing.T) {
 	t.Parallel()
 	modes := map[string]game.Settings{
 		"cricket":          {Mode: game.ModeCricket, Legs: 1, Sets: 1, Rules: &cricket.Settings{Variant: cricket.VariantStandard}},
@@ -257,12 +257,13 @@ func TestSnapshotOtherModesHaveNoX01Facts(t *testing.T) {
 			s := deriveTest(t, g, visit(1, dartboard.Triple, dartboard.Single, dartboard.Triple)...)
 			for _, entry := range s.Entries {
 				for _, f := range entry.Facts {
-					if f.Kind == "visit-completed" || f.Kind == "bust" || f.Caller != "" || f.Category != "" || f.Remaining != 0 {
+					if f.Kind == "bust" || f.Remaining != 0 || strings.HasPrefix(f.Caller, "checkout.") || (f.Kind == "visit-completed" && name != "cricket") {
 						t.Fatalf("X01 fact outside X01: %+v", f)
 					}
 				}
 			}
-			if s := deriveTest(t, g); len(s.Lifecycle) != 1 || s.Lifecycle[0].Caller != "" {
+			// Only the games with targets announce what comes next.
+			if s := deriveTest(t, g); len(s.Lifecycle) != 1 || (s.Lifecycle[0].Caller != "") != (name == "around the clock") {
 				t.Fatalf("lifecycle: %+v", s.Lifecycle)
 			}
 		})

@@ -9,6 +9,8 @@ import (
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/targets"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
@@ -128,7 +130,7 @@ func Derive(v service.GameView) (Snapshot, error) {
 			}
 			effect := hitEffect(v, d)
 			fact := Fact{Kind: "dart-thrown", Player: player, Hit: dartCue(d), Score: d.Score(), Effect: effect}
-			if v.Game.Mode == game.ModeX01 && !bullEntries[i] {
+			if !bullEntries[i] && !uncounted(v, d) {
 				fact.Caller, fact.Category = fact.Hit, "darts"
 			}
 			add(i, fact)
@@ -168,12 +170,20 @@ func Derive(v service.GameView) (Snapshot, error) {
 			add(i, fact)
 		}
 	}
+	if state, ok := v.State.(cricket.State); ok {
+		for _, visit := range state.Turns {
+			// The points of a Cricket visit are announced like an X01 total.
+			if !visit.Complete || len(visit.Darts) == 0 || visit.Points == 0 || visit.Points > maxTotal {
+				continue
+			}
+			add(byID[visit.Darts[len(visit.Darts)-1].ID], Fact{Kind: "visit-completed", Player: visit.PlayerID,
+				Score: uint64(visit.Points), Category: "totals", Caller: "total." + strconv.Itoa(visit.Points)})
+		}
+	}
 	for i, step := range steps {
 		if step.Outcome != "" && !v.Game.Aborted() {
 			fact := Fact{Kind: step.Outcome + "-won", Player: players[step.Winner], Effect: "win." + step.Outcome}
-			if v.Game.Mode == game.ModeX01 {
-				fact.Caller, fact.Category = fact.Effect, "wins"
-			}
+			fact.Caller, fact.Category = fact.Effect, "wins"
 			add(i, fact)
 		}
 		a, b := step.Before, step.After
@@ -203,24 +213,60 @@ func pointerID(id *int64) int64 {
 	return *id
 }
 
+// maxTotal is the highest total the caller has a recording for.
+const maxTotal = 180
+
+// targetPlayers is the state of the games in which players aim at a target
+// (Around the Clock, segment training).
+type targetPlayers interface {
+	PlayerCount() int
+	TargetPlayer(i int) (int64, targets.Target, targets.Stats)
+}
+
+// uncounted reports a dart of a game with targets or marks that didn't count (a
+// dart beside the target, a Cricket dart without a mark). It stays silent, since the
+// miss effect already says so.
+func uncounted(v service.GameView, d throw.Dart) bool {
+	state, ok := v.State.(interface{ Hit(int64) (bool, bool) })
+	if !ok {
+		return false
+	}
+	hit, counted := state.Hit(d.ID)
+	return counted && !hit
+}
+
+// setCheckout adds what the current player needs next: the checkout in X01, the
+// target in games with targets. Both are spoken for the turn that is up.
 func setCheckout(fact *Fact, v service.GameView, snapshot Snapshot) {
 	if !snapshot.CheckoutReady {
 		return
 	}
-	state, ok := v.State.(x01.State)
-	if !ok {
+	playerID := pointerID(v.Common().CurrentPlayerID)
+	switch state := v.State.(type) {
+	case x01.State:
+		player, ok := state.Player(playerID)
+		if !ok {
+			return
+		}
+		settings := v.Game.Rules.(*x01.Settings)
+		if len(settings.OutMode.Checkout(player.Remaining, turn.DartsPerTurn)) == 0 {
+			return
+		}
+		fact.Remaining, fact.Category = player.Remaining, "checkout"
+		fact.Caller = "checkout." + strconv.FormatUint(player.Remaining, 10)
+	case targetPlayers:
+		for i := range state.PlayerCount() {
+			id, target, _ := state.TargetPlayer(i)
+			if id == playerID {
+				fact.Category, fact.Caller = "checkout", dartCue(target.Aim())
+			}
+		}
+	default:
 		return
 	}
-	player, ok := state.Player(pointerID(v.Common().CurrentPlayerID))
-	if !ok {
-		return
+	if fact.Caller != "" {
+		fact.Anchor = snapshot.Anchor
 	}
-	settings := v.Game.Rules.(*x01.Settings)
-	if len(settings.OutMode.Checkout(player.Remaining, turn.DartsPerTurn)) == 0 {
-		return
-	}
-	fact.Remaining, fact.Category = player.Remaining, "checkout"
-	fact.Caller, fact.Anchor = "checkout."+strconv.FormatUint(player.Remaining, 10), snapshot.Anchor
 }
 
 func dartCue(d throw.Dart) string {

@@ -56,7 +56,7 @@ func (textsEN) PresentationQuiet() string      { return "Quiet" }
 func (textsEN) PresentationMinimal() string    { return "Minimal" }
 func (textsEN) PresentationDarts() string      { return "Individual darts" }
 func (textsEN) PresentationTotals() string     { return "Visit totals and busts" }
-func (textsEN) PresentationCheckout() string   { return "Checkout requirements" }
+func (textsEN) PresentationCheckout() string   { return "Checkouts and next targets" }
 func (textsEN) PresentationWins() string       { return "Leg, set and match wins" }
 func (textsEN) PresentationPreview() string    { return "Preview" }
 func (textsEN) PresentationNoCaller() string {
