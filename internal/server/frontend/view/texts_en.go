@@ -803,6 +803,16 @@ func (textsEN) ErrMatchNotStartable() string { return "This game can't be starte
 
 func (textsEN) SegmentTraining() string { return "Segment training" }
 
+func (textsEN) Shanghai() string { return "Shanghai" }
+
+func (textsEN) ShanghaiRules() string {
+	return "Everyone throws at the same number each round, in ascending order. Only that number scores. A single, double and triple in one turn win the leg immediately, in any order. Otherwise the highest score wins after the last round."
+}
+
+func (textsEN) ShanghaiRequirements() string {
+	return "Shanghai uses one shared whole number per round in ascending order."
+}
+
 func (textsEN) TrainingPresets() string     { return "Training presets" }
 func (textsEN) TrainingDoublesOnly() string { return "Doubles only" }
 func (textsEN) TrainingTriplesOnly() string { return "Triples only" }

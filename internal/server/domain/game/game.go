@@ -64,6 +64,7 @@ const (
 	TrainingDoubles  Discipline = "doubles"
 	TrainingTriples  Discipline = "triples"
 	TrainingSequence Discipline = "sequence"
+	TrainingShanghai Discipline = "shanghai"
 )
 
 // Settings are how a game is played: the mode with its settings, legs, sets, bulling

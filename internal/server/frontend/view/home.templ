@@ -385,57 +385,24 @@ templ newGame(m HomeModel) {
 					</form>
 				case game.ModeSegmentTraining:
 					@fieldset(T(ctx).TrainingPresets()) {
-						@clockPresetLink()
+						<div class="flex flex-wrap gap-2">
+							@trainingPresetLink("around-the-clock", T(ctx).AroundTheClock())
+							@trainingPresetLink("shanghai", T(ctx).Shanghai())
+						</div>
 					}
 					<form method="post" action="/games" class="flex flex-col gap-5">
 						<input type="hidden" name="mode" value="segment_training"/>
 						{{ rules := rulesOf[segmenttraining.Settings](m.Settings) }}
-						@fieldset(T(ctx).TargetFields()) {
-							<div class="flex flex-wrap gap-4">
-								@checkbox("training-inner", "inner", "on", rules.Inner) {
-									{ T(ctx).Inner() }
-								}
-								@checkbox("training-outer", "outer", "on", rules.Outer) {
-									{ T(ctx).Outer() }
-								}
-								@checkbox("training-single", "single", "on", rules.Single) {
-									{ T(ctx).Single() }
-								}
-								@checkbox("training-double", "double", "on", rules.Double) {
-									{ T(ctx).Double() }
-								}
-								@checkbox("training-triple", "triple", "on", rules.Triple) {
-									{ T(ctx).Triple() }
-								}
-								@checkbox("training-any", "any", "on", rules.Any) {
-									{ T(ctx).AnyField() }
-								}
-								@checkbox("training-bull", "bull", "on", rules.Bull) {
-									{ T(ctx).Bull() }
-								}
-							</div>
+						if rules.Shanghai {
+							<input type="hidden" name="hits" value="shanghai"/>
+							@fieldset(T(ctx).Shanghai()) {
+								<p class={ hintClass }>{ T(ctx).ShanghaiRules() }</p>
+							}
+							@trainingRange(rules)
+						} else {
+							@trainingRules(rules, m.Settings.WithDefaults().RoundLimit)
 						}
-						@fieldset(T(ctx).TrainingWinCondition()) {
-							<div class="flex flex-wrap gap-2">
-								for _, option := range hitOptions {
-									@choice("hits", option.Value, option.Label, rules.HasHitGoal() && option.Value == strconv.Itoa(rules.Hits))
-								}
-								@choice("hits", "all", T(ctx).TrainingAll(), rules.AllTargets)
-								@choice("hits", "sequence", T(ctx).TrainingFinishSequence(), rules.FinishSequence)
-							</div>
-							<p class={ hintClass }>{ T(ctx).TrainingSequenceRequirements() }</p>
-						}
-						@trainingOptions(rules)
-						<div
-							hx-get="/training/goal"
-							hx-trigger="change from:closest form"
-							hx-include="closest form"
-							hx-sync="this:replace"
-							aria-live="polite"
-						>
-							@TrainingGoal(rules, m.Settings.WithDefaults().RoundLimit)
-						</div>
-						@commonOptions(m, T(ctx).SegmentTraining())
+						@commonOptions(m, modeName(T(ctx), m.Settings))
 					</form>
 				case game.ModeCricket:
 					<form method="post" action="/games" class="flex flex-col gap-5">
@@ -493,8 +460,8 @@ templ modeTile(mode, selected game.Mode, title, description, symbol string) {
 	</a>
 }
 
-templ clockPresetLink() {
-	{{ url := "/?mode=segment_training&preset=around-the-clock" }}
+templ trainingPresetLink(preset, label string) {
+	{{ url := "/?mode=segment_training&preset=" + preset }}
 	<a
 		href={ templ.URL(url) }
 		hx-get={ url }
@@ -503,7 +470,7 @@ templ clockPresetLink() {
 		hx-swap="outerHTML"
 		hx-push-url="true"
 		class={ btnSecondary, btnSmall }
-	>{ T(ctx).AroundTheClock() }</a>
+	>{ label }</a>
 }
 
 // NewBoardToken is shown once, right after it was created.
@@ -569,17 +536,69 @@ templ Boards(user string, boards []service.BoardView, errMsg string, newToken *N
 	}
 }
 
+templ trainingRules(r segmenttraining.Settings, roundLimit int) {
+	@fieldset(T(ctx).TargetFields()) {
+		<div class="flex flex-wrap gap-4">
+			@checkbox("training-inner", "inner", "on", r.Inner) {
+				{ T(ctx).Inner() }
+			}
+			@checkbox("training-outer", "outer", "on", r.Outer) {
+				{ T(ctx).Outer() }
+			}
+			@checkbox("training-single", "single", "on", r.Single) {
+				{ T(ctx).Single() }
+			}
+			@checkbox("training-double", "double", "on", r.Double) {
+				{ T(ctx).Double() }
+			}
+			@checkbox("training-triple", "triple", "on", r.Triple) {
+				{ T(ctx).Triple() }
+			}
+			@checkbox("training-any", "any", "on", r.Any) {
+				{ T(ctx).AnyField() }
+			}
+			@checkbox("training-bull", "bull", "on", r.Bull) {
+				{ T(ctx).Bull() }
+			}
+		</div>
+	}
+	@fieldset(T(ctx).TrainingWinCondition()) {
+		<div class="flex flex-wrap gap-2">
+			for _, option := range hitOptions {
+				@choice("hits", option.Value, option.Label, r.HasHitGoal() && option.Value == strconv.Itoa(r.Hits))
+			}
+			@choice("hits", "all", T(ctx).TrainingAll(), r.AllTargets)
+			@choice("hits", "sequence", T(ctx).TrainingFinishSequence(), r.FinishSequence)
+		</div>
+		<p class={ hintClass }>{ T(ctx).TrainingSequenceRequirements() }</p>
+	}
+	@trainingOptions(r)
+	<div
+		hx-get="/training/goal"
+		hx-trigger="change from:closest form"
+		hx-include="closest form"
+		hx-sync="this:replace"
+		aria-live="polite"
+	>
+		@TrainingGoal(r, roundLimit)
+	</div>
+}
+
+templ trainingRange(r segmenttraining.Settings) {
+	@fieldset(T(ctx).TrainingRange()) {
+		<div class="grid grid-cols-2 gap-3">
+			<input type="number" name="first" min="1" max="20" required value={ strconv.Itoa(r.Start()) } aria-label={ T(ctx).TrainingStart() } class={ inputClass }/>
+			<input type="number" name="last" min="1" max="20" required value={ strconv.Itoa(r.End()) } aria-label={ T(ctx).TrainingEnd() } class={ inputClass }/>
+		</div>
+	}
+}
+
 templ trainingOptions(r segmenttraining.Settings) {
 	<details open?={ r.Custom() } class="rounded-xl bg-white/5 p-4">
 		<summary class="cursor-pointer font-semibold">{ T(ctx).CustomTraining() }</summary>
 		<div class="mt-4 flex flex-col gap-4">
 			<p class="text-sm text-white/70">{ T(ctx).TrainingHint() }</p>
-			@fieldset(T(ctx).TrainingRange()) {
-				<div class="grid grid-cols-2 gap-3">
-					<input type="number" name="first" min="1" max="20" required value={ strconv.Itoa(r.Start()) } aria-label={ T(ctx).TrainingStart() } class={ inputClass }/>
-					<input type="number" name="last" min="1" max="20" required value={ strconv.Itoa(r.End()) } aria-label={ T(ctx).TrainingEnd() } class={ inputClass }/>
-				</div>
-			}
+			@trainingRange(r)
 			@fieldset(T(ctx).TrainingOrder()) {
 				<div class="flex flex-wrap gap-2">
 					for _, o := range trainingOrders(T(ctx), "") {

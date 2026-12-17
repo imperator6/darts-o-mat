@@ -354,6 +354,9 @@ type Texts interface {
 	X01Description() string
 	SegmentTraining() string
 	SegmentTrainingDescription() string
+	Shanghai() string
+	ShanghaiRules() string
+	ShanghaiRequirements() string
 	TrainingPresets() string
 	TrainingDoublesOnly() string
 	TrainingTriplesOnly() string

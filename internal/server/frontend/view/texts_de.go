@@ -780,6 +780,14 @@ func (textsDE) ErrMatchNotStartable() string {
 
 func (textsDE) SegmentTraining() string { return "Segmenttraining" }
 
+func (textsDE) ShanghaiRules() string {
+	return "Alle werfen pro Runde auf dieselbe Zahl, in aufsteigender Reihenfolge. Nur diese Zahl bringt Punkte. Wer Single, Doppel und Triple in einer Aufnahme trifft, gewinnt das Leg sofort, egal in welcher Reihenfolge. Sonst gewinnt nach der letzten Runde die höchste Punktzahl."
+}
+
+func (textsDE) ShanghaiRequirements() string {
+	return "Bei Shanghai gilt pro Runde dieselbe ganze Zahl für alle, in aufsteigender Reihenfolge."
+}
+
 func (textsDE) TrainingPresets() string     { return "Trainingsvorlagen" }
 func (textsDE) TrainingDoublesOnly() string { return "Nur Doppel" }
 func (textsDE) TrainingTriplesOnly() string { return "Nur Triple" }

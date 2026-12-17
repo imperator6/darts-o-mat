@@ -91,10 +91,10 @@ const (
 
 // SegmentTrainingFilter narrows down the settings of segment training.
 type SegmentTrainingFilter struct {
-	Personal, Bull, AllTargets, FinishSequence, MultiplierSkips Choice
-	First, Last                                                 int
-	Order                                                       string
-	Change                                                      string // "round" or the number of hits
+	Personal, Bull, AllTargets, FinishSequence, MultiplierSkips, Shanghai Choice
+	First, Last                                                           int
+	Order                                                                 string
+	Change                                                                string // "round" or the number of hits
 
 	Inner  Choice // the inner single field
 	Outer  Choice // the outer single field
@@ -110,7 +110,7 @@ func (f SegmentTrainingFilter) Match(r game.Rules) bool {
 	if !ok {
 		return false
 	}
-	order := rules.Order
+	order := rules.TargetOrder()
 	if order == "" {
 		order = RandomTrainingOrder
 	}
@@ -122,9 +122,9 @@ func (f SegmentTrainingFilter) Match(r game.Rules) bool {
 		(f.Order == "" || f.Order == order) && (f.Change == "" || f.Change == change) &&
 		f.Personal.matches(rules.Personal) && f.Bull.matches(rules.Bull) &&
 		f.AllTargets.matches(rules.AllTargets) && f.FinishSequence.matches(rules.FinishSequence) &&
-		f.MultiplierSkips.matches(rules.MultiplierSkips) &&
+		f.MultiplierSkips.matches(rules.MultiplierSkips) && f.Shanghai.matches(rules.Shanghai) &&
 		f.Inner.matches(rules.Inner) && f.Outer.matches(rules.Outer) &&
-		f.Single.matches(rules.Single) && f.Any.matches(rules.Any) &&
+		f.Single.matches(rules.Single) && f.Any.matches(rules.WholeNumberTargets()) &&
 		f.Double.matches(rules.Double) && f.Triple.matches(rules.Triple) &&
 		(f.Hits == 0 || (rules.HasHitGoal() && rules.Hits == f.Hits))
 }
@@ -158,6 +158,7 @@ var rulesFilters = map[game.Mode]func(url.Values) RulesFilter{
 			Personal: choiceFrom(q.Get("personal")), Bull: choiceFrom(q.Get("bull")),
 			AllTargets: choiceFrom(q.Get("all_targets")), FinishSequence: choiceFrom(q.Get("finish_sequence")),
 			MultiplierSkips: choiceFrom(q.Get("multiplier_skips")),
+			Shanghai:        choiceFrom(q.Get("shanghai")),
 			Inner:           choiceFrom(q.Get("inner")), Outer: choiceFrom(q.Get("outer")),
 			Single: choiceFrom(q.Get("single")), Any: choiceFrom(q.Get("any")),
 			Double: choiceFrom(q.Get("double")), Triple: choiceFrom(q.Get("triple")),

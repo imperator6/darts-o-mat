@@ -123,6 +123,43 @@ func TestTrainingClockPreset(t *testing.T) {
 	}
 }
 
+func TestShanghaiPreset(t *testing.T) {
+	t.Parallel()
+	site := newBotSite(t)
+	preset := site.do(http.MethodGet, "/?mode=segment_training&preset=shanghai", nil)
+	if preset.Code != http.StatusOK || !strings.Contains(preset.Body.String(), `name="hits" value="shanghai"`) {
+		t.Fatalf("Shanghai preset: status %d, no Shanghai goal", preset.Code)
+	}
+	form := url.Values{
+		"mode": {"segment_training"}, "hits": {"shanghai"}, "first": {"7"}, "last": {"7"},
+		"leave_game": {strconv.FormatInt(site.gameID, 10)},
+	}
+	created := site.do(http.MethodPost, "/games", form)
+	if created.Code != http.StatusSeeOther {
+		t.Fatalf("create Shanghai: %d", created.Code)
+	}
+	path := created.Header().Get("Location")
+	if start := site.do(http.MethodPost, path+"/start", nil); start.Code != http.StatusSeeOther {
+		t.Fatalf("start Shanghai: %d", start.Code)
+	}
+	keypad := site.do(http.MethodGet, path+"/keypad", nil)
+	for _, label := range []string{"S7", "D7", "T7"} {
+		if !strings.Contains(keypad.Body.String(), ">"+label+"<") {
+			t.Errorf("Shanghai keypad: missing %s", label)
+		}
+	}
+	for _, field := range []string{"triple", "double", "single"} {
+		w := site.do(http.MethodPost, path+"/darts", url.Values{"number": {"7"}, "segment": {field}})
+		if w.Code != http.StatusOK {
+			t.Fatalf("Shanghai dart %s: %d", field, w.Code)
+		}
+	}
+	page := site.do(http.MethodGet, path, nil)
+	if !strings.Contains(page.Body.String(), "Shanghai!") || !strings.Contains(page.Body.String(), ">42<") {
+		t.Error("finished Shanghai should show the combination and its 42 points")
+	}
+}
+
 func TestTrainingGameAndUndo(t *testing.T) {
 	t.Parallel()
 	site := newBotSite(t)

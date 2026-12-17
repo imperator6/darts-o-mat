@@ -155,6 +155,9 @@ func trainingChangeLabel(t Texts, steps int) string {
 }
 
 func trainingDetails(t Texts, rules *segmenttraining.Settings) string {
+	if rules.Shanghai {
+		return fmt.Sprintf("%d–%d", rules.Start(), rules.End())
+	}
 	var fields []string
 	segments := rules.Segments()
 	for _, segment := range segments {
@@ -227,6 +230,9 @@ func modeName(t Texts, g game.Settings) string {
 		r := g.Rules.(*x01.Settings)
 		return fmt.Sprintf("%d %s", r.StartScore, outModeLabel(r.OutMode))
 	case game.ModeSegmentTraining:
+		if isShanghai(g.Rules) {
+			return t.Shanghai()
+		}
 		return t.SegmentTraining()
 	case game.ModeAroundTheClock:
 		r := g.Rules.(*aroundtheclock.Settings)
@@ -312,7 +318,12 @@ func targetName(t Texts, field targets.Target, training bool) string {
 	return segmentName(t, field.Segment) + " " + targetLabel(t, field.Number)
 }
 
-func skipButtons(r game.Rules, goal boardGoal) bool {
+func isShanghai(r game.Rules) bool {
+	s, ok := r.(*segmenttraining.Settings)
+	return ok && s.Shanghai
+}
+
+func multiplierButtons(r game.Rules, goal boardGoal) bool {
 	if goal.Number == dartboard.BullNumber || goal.Segment != dartboard.NoSegment {
 		return false
 	}
@@ -320,7 +331,7 @@ func skipButtons(r game.Rules, goal boardGoal) bool {
 	case *aroundtheclock.Settings:
 		return rules.MultiplierSkips
 	case *segmenttraining.Settings:
-		return rules.MultiplierSkips
+		return rules.MultiplierSkips || rules.Shanghai
 	}
 	return false
 }
@@ -385,7 +396,11 @@ func playerLines(t Texts, v service.GameView, p progress) []playerLine {
 			if ps.Target.Number != 0 && ps.Target.Number != dartboard.BullNumber {
 				caption = segmentName(t, ps.Target.Segment)
 			}
-			lines = append(lines, playerLine{ps.PlayerID, ps.Sets, ps.SetLegs, value, caption, fmt.Sprintf("%d/%d", ps.Hits, goal), scoreLabel, ps.Left})
+			score := fmt.Sprintf("%d/%d", ps.Hits, goal)
+			if rules.Shanghai {
+				score, scoreLabel = strconv.Itoa(ps.Points), t.Points()
+			}
+			lines = append(lines, playerLine{ps.PlayerID, ps.Sets, ps.SetLegs, value, caption, score, scoreLabel, ps.Left})
 		}
 	case cricket.State:
 		for _, ps := range st.Players {
@@ -801,6 +816,13 @@ func roundLabel(t Texts, round, limit int) string {
 	return t.RoundN(round)
 }
 
+func gameRoundLimit(g game.Game) int {
+	if rules, ok := g.Rules.(*segmenttraining.Settings); ok {
+		return rules.RoundLimit(g.RoundLimit)
+	}
+	return g.RoundLimit
+}
+
 // roundLimits are the round limits the start form offers (game.Settings.RoundLimit).
 var roundLimits = []int{10, 15, 20, 25, 50, game.MaxRoundLimit}
 
@@ -1069,7 +1091,7 @@ func lastTurnOf(t Texts, v service.GameView, playerID int64) (lastTurn, bool) {
 		for i := st.TurnCount() - 1; i >= 0; i-- {
 			tr := st.TargetTurn(i)
 			if tr.PlayerID == playerID && tr.Complete {
-				return lastTurn{Darts: tr.Darts, Value: strconv.Itoa(countTrue(tr.Hits))}, true
+				return lastTurn{Darts: tr.Darts, Value: strconv.Itoa(targetVisitScore(tr, isShanghai(v.Game.Rules)))}, true
 			}
 		}
 	case cricket.State:
@@ -1093,6 +1115,13 @@ func lastTurnOf(t Texts, v service.GameView, playerID int64) (lastTurn, bool) {
 		}
 	}
 	return lastTurn{}, false
+}
+
+func targetVisitScore(visit targets.Turn, shanghai bool) int {
+	if shanghai {
+		return visit.Points
+	}
+	return countTrue(visit.Hits)
 }
 
 // visitScore is the score of the visit the log's last entry finished (the third dart, a
@@ -1217,6 +1246,8 @@ func disciplineName(t Texts, mode game.Mode, d game.Discipline) string {
 		return cricketNumbersName(t, d == game.CricketFromTen)
 	}
 	switch d {
+	case game.TrainingShanghai:
+		return t.Shanghai()
 	case game.TrainingSequence:
 		return t.TrainingSequences()
 	case game.TrainingDoubles:

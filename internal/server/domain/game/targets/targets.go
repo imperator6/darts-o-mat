@@ -93,6 +93,7 @@ const (
 	Hits Score = iota
 	DistinctTargets
 	Steps
+	Shanghai
 )
 
 type Rules struct {
@@ -118,9 +119,22 @@ type HitVisit struct {
 	Hits []bool `json:"hits"`
 }
 
+// HitMultipliers records the single, double and triple hit in a visit.
+func (v HitVisit) HitMultipliers() [4]bool {
+	var hit [4]bool
+	for i, d := range v.Darts {
+		if v.Hits[i] {
+			hit[d.Segment.Multiplier()] = true
+		}
+	}
+	return hit
+}
+
 type Turn struct {
 	HitVisit
 	From, Target Target
+	Points       int
+	Shanghai     bool
 }
 
 type Results struct {
@@ -142,18 +156,20 @@ func (s HitIndex) Hit(dartID int64) (hit, ok bool) {
 }
 
 // recordHit returns the steps contributed to a shared target.
-func (r Rules) recordHit(p *Player, field Target, segment dartboard.Segment) int {
+func (r Rules) recordHit(p *Player, field Target, d throw.Dart) int {
 	before := p.steps
 	if r.Advance == nil {
 		p.steps++
 	} else {
-		p.steps = r.Advance(before, segment)
+		p.steps = r.Advance(before, d.Segment)
 	}
 	switch r.Score {
 	case Hits:
 		p.Progress++
 	case Steps:
 		p.Progress = p.steps
+	case Shanghai:
+		p.Progress += int(d.Score())
 	case DistinctTargets:
 		if p.seen == nil {
 			p.seen = make(map[Target]bool)
@@ -203,9 +219,19 @@ func (r Rules) PlayLog(playerIDs []int64, log turn.Log) (Results, error) {
 		st.hits[d.ID] = hit
 		p.Stats.recordAttempt(cur.Target, hit)
 		if hit {
-			shared += r.recordHit(p, cur.Target, d.Segment)
+			shared += r.recordHit(p, cur.Target, d)
 			cur.Target = target(t.Player)
-			if p.Progress >= r.Goal {
+			if r.Score == Shanghai {
+				cur.Points += int(d.Score())
+				if len(cur.Darts) == turn.DartsPerTurn {
+					multipliers := cur.HitMultipliers()
+					cur.Shanghai = multipliers[1] && multipliers[2] && multipliers[3]
+				}
+				if cur.Shanghai {
+					t.Finish()
+					return
+				}
+			} else if p.Progress >= r.Goal {
 				t.Finish()
 				return
 			}

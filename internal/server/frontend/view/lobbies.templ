@@ -117,6 +117,7 @@ templ lobbyFilter(f service.LobbyFilter) {
 					@filterSelect("after_hits", T(ctx).TrainingSwitch(), rules.Change, changes)
 					@filterSelect("all_targets", T(ctx).TrainingAll(), string(rules.AllTargets), yesNoOptions(T(ctx)))
 					@filterSelect("finish_sequence", T(ctx).TrainingFinishSequence(), string(rules.FinishSequence), yesNoOptions(T(ctx)))
+					@filterSelect("shanghai", T(ctx).Shanghai(), string(rules.Shanghai), yesNoOptions(T(ctx)))
 					@filterSelect("multiplier_skips", T(ctx).FilterSkips(), string(rules.MultiplierSkips), yesNoOptions(T(ctx)))
 				case service.CricketFilter:
 					@filterSelect("variant", T(ctx).CricketVariant(), textValue(rules.Variant), []filterOption{

@@ -1,7 +1,7 @@
 {
   "format": 1,
   "dialect": "sqlite",
-  "latest": "20261217000002_target_attempts",
+  "latest": "20261217000003_training_shanghai",
   "tables": [
     {
       "name": "accounts",
@@ -440,6 +440,11 @@
           "default": "false"
         },
         {
+          "name": "shanghai",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
           "name": "multiplier_skips",
           "type": "boolean",
           "default": "false"
@@ -596,13 +601,13 @@
           "type": "integer"
         },
         {
+          "name": "marks",
+          "type": "integer"
+        },
+        {
           "name": "target_attempts",
           "type": "text",
           "nullable": true
-        },
-        {
-          "name": "marks",
-          "type": "integer"
         }
       ],
       "primaryKey": {

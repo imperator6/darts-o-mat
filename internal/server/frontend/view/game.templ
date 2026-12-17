@@ -78,7 +78,7 @@ templ gameTitle(v service.GameView, p *progress, chooseInput, keypad bool) {
 			if p != nil && p.BullingOff && p.running() {
 				<span class="rounded-full bg-board-red/25 px-3 py-1 font-display text-base font-semibold uppercase tracking-wider text-red-300">{ T(ctx).BullOff() }</span>
 			} else if p != nil && p.running() {
-				<span class="rounded-full bg-white/10 px-3 py-1 font-display text-base font-semibold uppercase tracking-wider">{ roundLabel(T(ctx), p.Round, v.Game.RoundLimit) }</span>
+				<span class="rounded-full bg-white/10 px-3 py-1 font-display text-base font-semibold uppercase tracking-wider">{ roundLabel(T(ctx), p.Round, gameRoundLimit(v.Game)) }</span>
 				if v.Game.Sets > 1 {
 					<span class="rounded-full bg-sky-400/20 px-3 py-1 font-display text-base font-semibold uppercase tracking-wider text-sky-300">{ T(ctx).SetN(p.Set) }</span>
 				}
@@ -823,17 +823,21 @@ templ dartInput(v service.GameView, action string) {
 	if target == 0 {
 		@keypad(v, action)
 	} else {
-		{{ skips := skipButtons(v.Game.Rules, goal) }}
+		{{ multipliers := multiplierButtons(v.Game.Rules, goal) }}
+		{{ hitLabel := T(ctx).Hit() }}
+		if isShanghai(v.Game.Rules) {
+			{{ hitLabel = "S" + targetLabel(T(ctx), target) }}
+		}
 		<div class="flex flex-col gap-3">
-			<div class={ "grid gap-2", templ.KV("grid-cols-2", !skips), templ.KV("grid-cols-3", skips) }>
-				@quickDart(action, target, goal.Aim().Segment, T(ctx).Hit(), skips, "3rem", "h-24 bg-board-green shadow-board-green/40")
-				if skips {
+			<div class={ "grid gap-2", templ.KV("grid-cols-2", !multipliers), templ.KV("grid-cols-3", multipliers) }>
+				@quickDart(action, target, goal.Aim().Segment, hitLabel, multipliers, "3rem", "h-24 bg-board-green shadow-board-green/40")
+				if multipliers {
 					@quickDart(action, target, dartboard.Double, "D"+targetLabel(T(ctx), target), false, "1.875rem", "h-16 bg-board-green/75 shadow-board-green/30")
 					@quickDart(action, target, dartboard.Triple, "T"+targetLabel(T(ctx), target), false, "1.875rem", "h-16 bg-board-green/75 shadow-board-green/30")
 				}
 				<form hx-post={ action } hx-target="#board" hx-swap="outerHTML">
-					<button type="submit" name="miss" value="true" class={ "@container w-full rounded-2xl bg-board-red/85 px-2 font-number font-extrabold uppercase text-board-cream shadow-lg shadow-board-red/30 transition hover:bg-board-red active:scale-95", templ.KV("h-24", !skips), templ.KV("h-16", skips) }>
-						if skips {
+					<button type="submit" name="miss" value="true" class={ "@container w-full rounded-2xl bg-board-red/85 px-2 font-number font-extrabold uppercase text-board-cream shadow-lg shadow-board-red/30 transition hover:bg-board-red active:scale-95", templ.KV("h-24", !multipliers), templ.KV("h-16", multipliers) }>
+						if multipliers {
 							@fitText(T(ctx).Miss(), "1.875rem")
 						} else {
 							@fitText(T(ctx).Miss(), "3rem")
@@ -1024,14 +1028,20 @@ templ editPanel(v service.GameView, d throw.Dart) {
 	</div>
 }
 
-// aroundTheClockHistory lists the turns, newest first; dartLink colors hits and misses.
-templ targetHistoryHeader() {
+// targetHistoryHeader lists hits or points for a target game's visits.
+templ targetHistoryHeader(shanghai bool) {
 	<thead class="text-left text-xs uppercase tracking-wider text-white/50">
 		<tr>
 			<th class="py-2 font-semibold">{ T(ctx).Round() }</th>
 			<th class="py-2 font-semibold">{ T(ctx).Player() }</th>
 			<th class="py-2 font-semibold">{ T(ctx).Darts() }</th>
-			<th class="py-2 text-right font-semibold">{ T(ctx).Hits() }</th>
+			<th class="py-2 text-right font-semibold">
+				if shanghai {
+					{ T(ctx).Points() }
+				} else {
+					{ T(ctx).Hits() }
+				}
+			</th>
 			<th class="py-2 text-right font-semibold">{ T(ctx).Target() }</th>
 		</tr>
 	</thead>
@@ -1039,18 +1049,19 @@ templ targetHistoryHeader() {
 
 templ targetHistory(v service.GameView, st targetGame) {
 	@historyPanel() {
-		@targetHistoryHeader()
+		{{ shanghai := isShanghai(v.Game.Rules) }}
+		@targetHistoryHeader(shanghai)
 		<tbody class="divide-y divide-white/5">
 			for i:=st.TurnCount()-1;i>=0;i-- {
 				{{ tr := st.TargetTurn(i) }}
 				@legSeparator(v, tr.Set, tr.Leg, i == st.TurnCount()-1 || st.TargetTurn(i+1).Set != tr.Set || st.TargetTurn(i+1).Leg != tr.Leg, 5)
-				@targetHistoryRow(v, tr)
+				@targetHistoryRow(v, tr, shanghai)
 			}
 		</tbody>
 	}
 }
 
-templ targetHistoryRow(v service.GameView, t targets.Turn) {
+templ targetHistoryRow(v service.GameView, t targets.Turn, shanghai bool) {
 	{{ training := v.Game.Mode == game.ModeSegmentTraining }}
 	<tr>
 		<td class="py-2 text-white/50">{ strconv.Itoa(t.Round) }</td>
@@ -1058,9 +1069,11 @@ templ targetHistoryRow(v service.GameView, t targets.Turn) {
 		<td class="py-2">
 			@turnDartsList(v, t.Darts, t.Complete)
 		</td>
-		<td class="py-2 text-right">{ strconv.Itoa(countTrue(t.Hits)) }</td>
+		<td class="py-2 text-right">{ strconv.Itoa(targetVisitScore(t, shanghai)) }</td>
 		<td class="py-2 text-right">
-			if t.Target.Number == 0 {
+			if t.Shanghai {
+				<span class="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-pub-950">{ T(ctx).Shanghai() }!</span>
+			} else if t.Target.Number == 0 {
 				<span class="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-pub-950">{ T(ctx).Finished() }</span>
 			} else if t.From.Number!=0 && t.Target != t.From {
 				<span class="text-white/40">{ targetName(T(ctx),t.From,training) } →</span> <span class="font-number text-lg font-extrabold text-emerald-300">{ targetName(T(ctx),t.Target,training) }</span>

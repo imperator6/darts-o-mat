@@ -25,10 +25,13 @@ func (c *Controller) home(w http.ResponseWriter, r *http.Request) {
 
 // renderHome shows the start page, with the options of mode if one is selected.
 func (c *Controller) renderHome(w http.ResponseWriter, r *http.Request, status int, mode game.Mode, failed view.Alert, submitted *game.Settings) {
-	clock := mode == game.ModeAroundTheClock || (r.Method == http.MethodGet &&
-		mode == game.ModeSegmentTraining && r.URL.Query().Get("preset") == "around-the-clock")
-	if clock {
+	preset := ""
+	if r.Method == http.MethodGet && mode == game.ModeSegmentTraining {
+		preset = r.URL.Query().Get("preset")
+	}
+	if mode == game.ModeAroundTheClock {
 		mode = game.ModeSegmentTraining
+		preset = "around-the-clock"
 	}
 	if game.NewRules(mode) == nil {
 		mode = ""
@@ -45,9 +48,19 @@ func (c *Controller) renderHome(w http.ResponseWriter, r *http.Request, status i
 			return
 		}
 	}
-	if clock {
+	switch preset {
+	case "around-the-clock":
 		rules := segmenttraining.ClockSettings()
 		m.Settings.Rules = &rules
+	case "shanghai":
+		if rules := m.Settings.Rules.(*segmenttraining.Settings); !rules.Shanghai {
+			shanghai := segmenttraining.ShanghaiSettings()
+			m.Settings.Rules = &shanghai
+		}
+	default:
+		if rules, ok := m.Settings.Rules.(*segmenttraining.Settings); ok && rules.Shanghai && submitted == nil {
+			m.Settings.Rules = service.DefaultSettings(mode).Rules
+		}
 	}
 	if m.Players, err = c.svc.Players(ctx, m.Account); err != nil {
 		serverError(w, err)
@@ -140,7 +153,8 @@ func (c *Controller) createGame(w http.ResponseWriter, r *http.Request) {
 		msg = text
 	}
 	var submitted *game.Settings
-	if errors.Is(err, segmenttraining.ErrFinishSequence) {
+	rules, training := g.Rules.(*segmenttraining.Settings)
+	if errors.Is(err, segmenttraining.ErrFinishSequence) || (training && rules.Shanghai) {
 		submitted = &g.Settings
 	}
 	c.renderHome(w, r, http.StatusBadRequest, game.Mode(r.FormValue("mode")), c.offerRetry(r, err, alertOf(err, msg)), submitted)
@@ -276,7 +290,7 @@ func gameFromForm(r *http.Request) (game.Game, error) {
 	case game.ModeSegmentTraining:
 		goal := r.FormValue("hits")
 		var hits int
-		if goal != "all" && goal != "sequence" {
+		if goal != "all" && goal != "sequence" && goal != "shanghai" {
 			n, err := strconv.Atoi(goal)
 			if err != nil {
 				return g, fmt.Errorf("%w: invalid hits", service.ErrInvalid)
@@ -296,6 +310,10 @@ func gameFromForm(r *http.Request) (game.Game, error) {
 			Double:         r.FormValue("double") != "",
 			Triple:         r.FormValue("triple") != "",
 			Hits:           hits,
+		}
+		if goal == "shanghai" {
+			shanghai := segmenttraining.ShanghaiSettings()
+			rules = &shanghai
 		}
 		for name, dst := range map[string]*int{"first": &rules.First, "last": &rules.Last, "after_hits": &rules.AfterHits} {
 			if value := r.FormValue(name); value != "" {
