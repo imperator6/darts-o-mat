@@ -841,6 +841,9 @@ templ dartInput(v service.GameView, action string) {
 					</button>
 				</form>
 			</div>
+			if rules, ok := v.Game.Rules.(*segmenttraining.Settings); ok && rules.MultiplierSkips {
+				<p class={ hintClass }>{ T(ctx).TrainingSkips() }</p>
+			}
 			<details class="group">
 				<summary class="cursor-pointer list-none text-sm font-semibold text-white/50 hover:text-white/80">
 					<span class="group-open:hidden">▸ { T(ctx).OtherNumber() }</span>

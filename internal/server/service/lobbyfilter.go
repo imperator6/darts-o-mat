@@ -83,6 +83,12 @@ func (f CricketFilter) Match(r game.Rules) bool {
 	return ok && (f.Variant == 0 || rules.Variant == f.Variant) && f.FromTen.matches(rules.FromTen)
 }
 
+// Explicit training filter values for rules stored as zero values. An empty filter allows any setting.
+const (
+	RandomTrainingOrder = "random"
+	TrainingEachRound   = "round"
+)
+
 // SegmentTrainingFilter narrows down the settings of segment training.
 type SegmentTrainingFilter struct {
 	Personal, Bull, AllTargets, MultiplierSkips Choice
@@ -106,9 +112,9 @@ func (f SegmentTrainingFilter) Match(r game.Rules) bool {
 	}
 	order := rules.Order
 	if order == "" {
-		order = "random"
+		order = RandomTrainingOrder
 	}
-	change := "round"
+	change := TrainingEachRound
 	if rules.AfterHits > 0 {
 		change = strconv.Itoa(rules.AfterHits)
 	}
@@ -158,12 +164,14 @@ var rulesFilters = map[game.Mode]func(url.Values) RulesFilter{
 		f.Last, _ = strconv.Atoi(q.Get("last"))
 		f.Hits, _ = strconv.Atoi(q.Get("hits"))
 		switch order := q.Get("order"); order {
-		case "random", segmenttraining.Ascending, segmenttraining.Descending:
+		case RandomTrainingOrder, segmenttraining.Ascending, segmenttraining.Descending:
 			f.Order = order
 		}
 		change := q.Get("after_hits")
-		if n, _ := strconv.Atoi(change); change == "round" || (n > 0 && n <= segmenttraining.MaxHits) {
+		if change == TrainingEachRound {
 			f.Change = change
+		} else if n, err := strconv.Atoi(change); err == nil && n > 0 && n <= segmenttraining.MaxHits {
+			f.Change = strconv.Itoa(n)
 		}
 		return f
 	},

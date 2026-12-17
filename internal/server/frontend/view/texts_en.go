@@ -833,23 +833,33 @@ func (textsEN) TrainingPersonal() string { return "Separate targets for each pla
 
 func (textsEN) TrainingShared() string { return "Shared target" }
 
-func (textsEN) TrainingChange() string { return "Change target after this many hits (0 = every round)" }
+func (textsEN) TrainingChange() string {
+	return "Steps per target change (0 = each round)"
+}
 
 func (textsEN) TrainingAll() string { return "Win by hitting every target at least once" }
 
 func (textsEN) TrainingSkips() string {
-	return "Count doubles and triples as 2 or 3 steps when switching after hits. Only applies when playing to a hit count."
+	return "With skips enabled, a double or triple on the target moves 2 or 3 steps and scores one hit."
+}
+
+func (textsEN) TrainingSkipsUnavailable() string {
+	return "Skips only apply when you play to a hit count and set at least one step per target change."
+}
+
+func (textsEN) TrainingAfterSteps(n int) string {
+	return fmt.Sprintf("After %d %s", n, plural(n, "step", "steps"))
 }
 
 func (textsEN) TrainingHint() string {
-	return "For a fixed field, choose one field type and the same number twice. For bull only, select only Bull. With shared targets, everyone’s hits move the target. Only your own hits count towards your win."
+	return "For a fixed field, choose one field type and the same number twice. For bull only, select only Bull. When targets change after hits, each hit moves one step by default. With shared targets, everyone’s steps count towards the change. Only your own hits count towards your win."
 }
 
 func (textsEN) TrainingEachRound() string { return "Each round" }
 
 func (textsEN) TrainingCleared() string { return "Targets hit" }
 
-func (textsEN) TrainingSwitch() string { return "Hits per change" }
+func (textsEN) TrainingSwitch() string { return "Target change" }
 
 func (textsEN) ErrTrainingRange() string {
 	return "Choose numbers from 1 to 20, with the smaller number first. For a single number, enter it twice."

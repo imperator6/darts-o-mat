@@ -14,18 +14,34 @@ The [server rules](../../internal/server/AGENTS.md#game-state) describe the curr
 
 ## 2. Keep the start form, lobby and keypad consistent
 
-- [ ] Use the existing [CanSkip rule](../../internal/server/domain/game/segmenttraining/segmenttraining.go) to explain when multiplier skips apply. The form currently accepts a checked box that the controller silently ignores for round changes and all-target games.
-- [ ] Keep the random-order and round-change choices consistent across the [start form](../../internal/server/frontend/view/home.templ), [lobby filters](../../internal/server/service/lobbyfilter.go) and game summary. Preserve the difference between an unrestricted filter and an explicit choice of random order.
-- [ ] Check the same examples in English and German, including restoring the last settings and starting a rematch.
+- [x] Use the existing [CanSkip rule](../../internal/server/domain/game/segmenttraining/segmenttraining.go) to preview when multiplier skips apply. The keypad explains that a double or triple advances steps and scores one hit when skips are enabled.
+- [x] Use consistent order and target-change labels across the [start form](../../internal/server/frontend/view/home.templ), [lobby filters](../../internal/server/service/lobbyfilter.go) and game summary. An unrestricted filter still differs from an explicit random or per-round choice.
+- [x] Check the same examples in English and German, including restoring the last settings and starting a rematch.
 
 **Done when** a player can predict the next target and score from the displayed rules. For example, a triple on a shared whole-number target with skips and one hit per change advances three steps for both players and scores one hit for the thrower.
 
 ## 3. Measure replay costs before changing the data structures
 
-- [ ] Benchmark both target games with short logs and 100-round logs. Record time and allocations for replay and rendering separately.
-- [ ] Measure the cost of copying visits from [targets.Results](../../internal/server/domain/game/targets/targets.go) into each mode's API state. Compare direct reuse where the types already match, starting with segment training.
-- [ ] Keep a change only if the measurements show a worthwhile gain and the code stays easy to follow. Preserve the JSON fields, deterministic draws, undo, bull-off and leg resets.
+- [x] Benchmark both target games with short logs and 100-round logs. Record time and allocations for replay and rendering separately.
+- [x] Measure the cost of copying visits from [targets.Results](../../internal/server/domain/game/targets/targets.go) into each mode's API state. Compare direct reuse where the types already match, starting with segment training.
+- [x] Keep a change only if the measurements show a worthwhile gain and the code stays easy to follow. Preserve the JSON fields, deterministic draws, undo, bull-off and leg resets.
 
-**Done when** the measurements and decision are recorded here. Keep X01 bust rules and Cricket's opponent-dependent scoring in their own packages.
+### Measurements and decision
+
+`go test ./internal/server/frontend/view -run '^$' -bench '^BenchmarkTargetGames$' -benchmem -benchtime=250ms -count=5 -cpu=1`
+
+Median on Linux amd64, Intel Core i7-9750H, Go 1.27.4. The logs have two players and 12 or 600 darts, with one hit per player per round in the first two rounds. Replay starts with the log in memory. Rendering sends the board fragment with keypad and visit history to `io.Discard` from an already replayed state. Neither includes database or network time.
+
+| Mode | Rounds | Replay time | Replay B/op | Replay allocs/op | Render time | Render B/op | Render allocs/op |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Around the Clock | 2 | 7.83 µs | 6,256 | 45 | 193 µs | 58,170 | 938 |
+| Around the Clock | 100 | 284 µs | 248,480 | 851 | 3.16 ms | 988,875 | 14,365 |
+| Segment training | 2 | 9.17 µs | 6,432 | 49 | 192 µs | 58,346 | 957 |
+| Segment training | 100 | 324 µs | 248,656 | 855 | 2.73 ms | 993,820 | 14,774 |
+
+- **Segment training:** reusing the slice saved one allocation: 384 B at two rounds and 20,480 B at 100 rounds (8% of replay bytes). In a follow-up that alternated both builds on one pinned CPU, the replay medians were 8.51 → 8.28 µs and 294 → 290 µs. The timing ranges overlapped.
+- **Around the Clock:** omitting the conversion in a measurement-only build saved the same allocation and bytes. Median replay was 7.40 µs and 269 µs in that build. The timing ranges overlapped the baseline. This build did not return visits: Around the Clock's API uses numeric targets, so its slice cannot be reused directly.
+
+**Decision:** keep the existing conversions. Segment training would still need a pass to omit unchanged `from` values and would tie the shared visit type to its API JSON. The smaller allocation did not produce a clear speedup, and rendering took roughly an order of magnitude longer than replay in the 100-round cases.
 
 The follow-up project covers [visit handling across modes and target statistics](2026-12-game-replay.md).

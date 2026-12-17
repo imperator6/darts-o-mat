@@ -153,4 +153,23 @@ func TestCustomTrainingFilter(t *testing.T) {
 		}
 		q.Set(key, before)
 	}
+	q.Set("after_hits", "02")
+	if !LobbyFilterFromQuery(q).Match(lobby) {
+		t.Error("padded step count did not match")
+	}
+	q = url.Values{"mode": {"segment_training"}, "order": {RandomTrainingOrder}, "after_hits": {"round"}}
+	if LobbyFilterFromQuery(q).Match(lobby) {
+		t.Error("explicit random order and round changes matched an ordered hit-based game")
+	}
+	unrestricted := LobbyFilterFromQuery(url.Values{"mode": {"segment_training"}})
+	if !unrestricted.Match(lobby) {
+		t.Error("unrestricted filter did not match the ordered hit-based game")
+	}
+	rules.Order, rules.AfterHits = "", 0
+	if !LobbyFilterFromQuery(q).Match(lobby) {
+		t.Error("explicit random order and round changes did not match their stored defaults")
+	}
+	if !unrestricted.Match(lobby) {
+		t.Error("unrestricted filter did not match the stored defaults")
+	}
 }

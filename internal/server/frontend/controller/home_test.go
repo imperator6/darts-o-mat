@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/service"
 )
@@ -119,8 +120,107 @@ func TestTrainingGoalPreview(t *testing.T) {
 	} {
 		w := site.do(http.MethodGet, "/training/goal?mode=segment_training&hits=all"+tc.query, nil)
 		body := strings.ToLower(w.Body.String())
-		if w.Code != http.StatusOK || !strings.Contains(body, tc.count) || strings.Contains(body, "will be decided") != tc.warning {
+		if w.Code != http.StatusOK || !strings.Contains(body, tc.count) || strings.Contains(body, "will be decided") != tc.warning ||
+			!strings.Contains(body, "skips only apply") {
 			t.Errorf("%s: status %d, body %s", tc.query, w.Code, body)
 		}
+	}
+}
+
+func TestTrainingRulesAcrossPages(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		language, random, ascending, eachRound, afterStep, skipHint string
+	}{
+		{"en", "Random", "Ascending", "Each round", "After 1 step", "scores one hit"},
+		{"de", "Zufällig", "Aufsteigend", "Jede Runde", "Nach 1 Schritt", "einen Treffer"},
+	} {
+		t.Run(tc.language, func(t *testing.T) {
+			t.Parallel()
+			site := newBotSite(t)
+			ctx := t.Context()
+			if _, err := site.svc.SetLanguage(ctx, site.acc, tc.language); err != nil {
+				t.Fatal(err)
+			}
+			check := func(w *httptest.ResponseRecorder, status int, texts ...string) {
+				t.Helper()
+				if w.Code != status {
+					t.Fatalf("status = %d, want %d", w.Code, status)
+				}
+				for _, text := range texts {
+					if !strings.Contains(w.Body.String(), text) {
+						t.Errorf("missing %q", text)
+					}
+				}
+			}
+
+			home := "/?mode=segment_training"
+			check(site.do("GET", home, nil), http.StatusOK, tc.random, `name="after_hits" min="0" max="100" required value="0"`)
+			check(site.do("GET", "/lobbies?mode=segment_training&order=random&after_hits=round", nil), http.StatusOK,
+				`value="random" selected>`+tc.random, `value="round" selected>`+tc.eachRound)
+			check(site.do("GET", "/lobbies?mode=segment_training&order=ascending&after_hits=1", nil), http.StatusOK,
+				`value="ascending" selected>`+tc.ascending, `value="1" selected>`+tc.afterStep)
+			check(site.do("GET", "/training/goal?mode=segment_training&hits=5&any=on&after_hits=1", nil), http.StatusOK, tc.skipHint)
+
+			form := url.Values{
+				"mode": {"segment_training"}, "order": {"ascending"}, "after_hits": {"1"},
+				"any": {"on"}, "hits": {"5"}, "multiplier_skips": {"on"}, "leave_game": {strconv.FormatInt(site.gameID, 10)},
+			}
+			created := site.do("POST", "/games", form)
+			check(created, http.StatusSeeOther)
+			path := created.Header().Get("Location")
+			id, err := strconv.ParseInt(strings.TrimPrefix(path, "/games/"), 10, 64)
+			if err != nil {
+				t.Fatal(err)
+			}
+			guest, err := site.svc.CreateGuest(ctx, site.acc, "Ben")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := site.svc.AddPlayer(ctx, site.acc, service.GameLobby(id), guest.ID); err != nil {
+				t.Fatal(err)
+			}
+			check(site.do("GET", path, nil), http.StatusOK, tc.ascending, tc.afterStep)
+			check(site.do("GET", home, nil), http.StatusOK, `name="order" value="ascending" checked`,
+				`name="after_hits" min="0" max="100" required value="1"`, `id="training-skips" name="multiplier_skips" value="on" checked`)
+			check(site.do("POST", path+"/start", nil), http.StatusSeeOther)
+			check(site.do("GET", path+"/keypad", nil), http.StatusOK, tc.skipHint, "T1")
+
+			dart := func(number, segment string) {
+				t.Helper()
+				check(site.do("POST", path+"/darts", url.Values{"number": {number}, "segment": {segment}}), http.StatusOK)
+			}
+			dart("1", "triple")
+			v, err := site.svc.Game(ctx, site.acc, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			players := v.State.(segmenttraining.State).Players
+			if players[0].Target.Number != 4 || players[1].Target.Number != 4 || players[0].Hits != 1 || players[1].Hits != 0 {
+				t.Fatalf("expected a shared advance to 4 and one hit for the thrower: %+v", players)
+			}
+
+			dart("4", "single")
+			dart("5", "single")
+			for range 3 {
+				dart("0", "miss")
+			}
+			dart("6", "single")
+			dart("7", "single")
+			rematch := site.do("POST", path+"/rematch", nil)
+			check(rematch, http.StatusSeeOther)
+			newPath := rematch.Header().Get("Location")
+			if newPath == path {
+				t.Fatal("rematch returned the original game")
+			}
+			check(site.do("GET", newPath+"/keypad", nil), http.StatusOK, tc.skipHint, "T1")
+			settings, err := site.svc.NewSettings(ctx, site.acc, game.ModeSegmentTraining)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if *settings.Rules.(*segmenttraining.Settings) != *v.Game.Rules.(*segmenttraining.Settings) {
+				t.Fatalf("restored settings = %+v; want %+v", settings.Rules, v.Game.Rules)
+			}
+		})
 	}
 }

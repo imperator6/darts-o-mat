@@ -809,24 +809,32 @@ func (textsDE) TrainingPersonal() string { return "Eigene Ziele für jeden Spiel
 func (textsDE) TrainingShared() string { return "Gemeinsames Ziel" }
 
 func (textsDE) TrainingChange() string {
-	return "Ziel nach so vielen Treffern wechseln (0 = jede Runde)"
+	return "Schritte pro Zielwechsel (0 = jede Runde)"
 }
 
 func (textsDE) TrainingAll() string { return "Zum Sieg jedes Ziel mindestens einmal treffen" }
 
 func (textsDE) TrainingSkips() string {
-	return "Double und Triple zählen beim Wechsel nach Treffern als 2 oder 3 Schritte. Gilt nur beim Spiel auf eine Trefferzahl."
+	return "Mit der Sprungregel zählt ein Double oder Triple auf dem Ziel 2 oder 3 Schritte und einen Treffer."
+}
+
+func (textsDE) TrainingSkipsUnavailable() string {
+	return "Die Sprungregel gilt nur beim Spiel auf eine Trefferzahl mit mindestens einem Schritt pro Zielwechsel."
+}
+
+func (textsDE) TrainingAfterSteps(n int) string {
+	return fmt.Sprintf("Nach %d %s", n, plural(n, "Schritt", "Schritten"))
 }
 
 func (textsDE) TrainingHint() string {
-	return "Für ein festes Feld wähle eine Feldart und zweimal dieselbe Zahl. Für Bulltraining wähle nur Bull. Bei gemeinsamen Zielen zählen alle Treffer für den Wechsel. Für deinen Sieg zählen nur deine eigenen Treffer."
+	return "Für ein festes Feld wähle eine Feldart und zweimal dieselbe Zahl. Für Bulltraining wähle nur Bull. Beim Zielwechsel nach Treffern zählt jeder Treffer normalerweise einen Schritt. Bei gemeinsamen Zielen zählen die Schritte aller Spieler für den Wechsel. Für deinen Sieg zählen nur deine eigenen Treffer."
 }
 
 func (textsDE) TrainingEachRound() string { return "Jede Runde" }
 
 func (textsDE) TrainingCleared() string { return "Getroffene Ziele" }
 
-func (textsDE) TrainingSwitch() string { return "Treffer pro Wechsel" }
+func (textsDE) TrainingSwitch() string { return "Zielwechsel" }
 
 func (textsDE) ErrTrainingRange() string {
 	return "Wähle Zahlen von 1 bis 20 und gib die kleinere zuerst ein. Für eine einzelne Zahl gib sie zweimal ein."

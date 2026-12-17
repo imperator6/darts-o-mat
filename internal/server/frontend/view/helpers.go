@@ -143,13 +143,21 @@ func modeLabel(t Texts, g game.Settings) string {
 	return label
 }
 
-func trainingOrders(t Texts) []filterOption {
-	return []filterOption{{"", t.TrainingRandom()}, {segmenttraining.Ascending, t.TrainingUp()}, {segmenttraining.Descending, t.TrainingDown()}}
+func trainingOrders(t Texts, randomValue string) []filterOption {
+	return []filterOption{{randomValue, t.TrainingRandom()}, {segmenttraining.Ascending, t.TrainingUp()}, {segmenttraining.Descending, t.TrainingDown()}}
+}
+
+func trainingChangeLabel(t Texts, steps int) string {
+	if steps == 0 {
+		return t.TrainingEachRound()
+	}
+	return t.TrainingAfterSteps(steps)
 }
 
 func trainingDetails(t Texts, rules *segmenttraining.Settings) string {
 	var fields []string
-	for _, segment := range rules.Segments() {
+	segments := rules.Segments()
+	for _, segment := range segments {
 		fields = append(fields, segmentName(t, segment))
 	}
 	if rules.Bull {
@@ -160,28 +168,23 @@ func trainingDetails(t Texts, rules *segmenttraining.Settings) string {
 		goal = t.TrainingAll()
 	}
 	parts := []string{goal, strings.Join(fields, ", ")}
-	if rules.Custom() {
-		if len(rules.Segments()) > 0 {
-			parts = append(parts, fmt.Sprintf("%d–%d", rules.Start(), rules.End()))
+	if len(segments) > 0 && (rules.Start() != 1 || rules.End() != 20) {
+		parts = append(parts, fmt.Sprintf("%d–%d", rules.Start(), rules.End()))
+	}
+	for _, o := range trainingOrders(t, "") {
+		if o.Value == rules.Order {
+			parts = append(parts, o.Label)
+			break
 		}
-		for _, o := range trainingOrders(t) {
-			if o.Value == rules.Order {
-				parts = append(parts, o.Label)
-			}
-		}
-		if rules.Personal {
-			parts = append(parts, t.TrainingPersonal())
-		} else {
-			parts = append(parts, t.TrainingShared())
-		}
-		if rules.AfterHits > 0 {
-			parts = append(parts, fmt.Sprintf("%s %d", t.TrainingSwitch(), rules.AfterHits))
-		} else {
-			parts = append(parts, t.TrainingEachRound())
-		}
-		if rules.MultiplierSkips {
-			parts = append(parts, t.FilterSkips())
-		}
+	}
+	if rules.Personal {
+		parts = append(parts, t.TrainingPersonal())
+	} else {
+		parts = append(parts, t.TrainingShared())
+	}
+	parts = append(parts, trainingChangeLabel(t, rules.AfterHits))
+	if rules.MultiplierSkips {
+		parts = append(parts, t.FilterSkips())
 	}
 	return strings.Join(parts, " · ")
 }

@@ -582,7 +582,7 @@ templ trainingOptions(r segmenttraining.Settings) {
 			}
 			@fieldset(T(ctx).TrainingOrder()) {
 				<div class="flex flex-wrap gap-2">
-					for _, o := range trainingOrders(T(ctx)) {
+					for _, o := range trainingOrders(T(ctx), "") {
 						@choice("order", o.Value, o.Label, r.Order == o.Value)
 					}
 				</div>
@@ -592,13 +592,39 @@ templ trainingOptions(r segmenttraining.Settings) {
 			}
 			<label class="flex flex-wrap items-center justify-between gap-2">
 				{ T(ctx).TrainingChange() }
-				<input type="number" name="after_hits" min="0" max="100" required value={ strconv.Itoa(r.AfterHits) } class={ inputClass, "w-24!" }/>
+				<input type="number" name="after_hits" min="0" max={ strconv.Itoa(segmenttraining.MaxHits) } required value={ strconv.Itoa(r.AfterHits) } class={ inputClass, "w-24!" }/>
 			</label>
-			@checkbox("training-skips", "multiplier_skips", "on", r.MultiplierSkips) {
-				{ T(ctx).TrainingSkips() }
-			}
+			<div>
+				@checkbox("training-skips", "multiplier_skips", "on", r.MultiplierSkips) {
+					{ T(ctx).FilterSkips() }
+				}
+				<div id="training-skips-hint" aria-live="polite">
+					@trainingSkipsHint(r)
+				</div>
+				if r.CanSkip() {
+					<noscript><p class={ hintClass }>{ T(ctx).TrainingSkipsUnavailable() }</p></noscript>
+				}
+			</div>
 		</div>
 	</details>
+}
+
+// TrainingPreview updates the goal and the skip hint without resetting the form controls.
+templ TrainingPreview(r segmenttraining.Settings, roundLimit int) {
+	@TrainingGoal(r, roundLimit)
+	<div id="training-skips-hint" hx-swap-oob="innerHTML">
+		@trainingSkipsHint(r)
+	</div>
+}
+
+templ trainingSkipsHint(r segmenttraining.Settings) {
+	<p class={ hintClass }>
+		if r.CanSkip() {
+			{ T(ctx).TrainingSkips() }
+		} else {
+			{ T(ctx).TrainingSkipsUnavailable() }
+		}
+	</p>
 }
 
 // TrainingGoal previews the goal using the same rules as the replay.

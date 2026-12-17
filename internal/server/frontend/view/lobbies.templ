@@ -7,6 +7,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/board"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/tournament"
 	"github.com/sj14/darts-o-mat/internal/server/service"
 )
@@ -106,12 +107,14 @@ templ lobbyFilter(f service.LobbyFilter) {
 					@filterSelect("hits", T(ctx).HitsToWin(), filterValue(rules.Hits), hitOptions)
 					@filterSelect("first", T(ctx).TrainingStart(), filterValue(rules.First), numberOptions(1, 20))
 					@filterSelect("last", T(ctx).TrainingEnd(), filterValue(rules.Last), numberOptions(1, 20))
-					{{ orders := trainingOrders(T(ctx)) }}
-					{{ orders[0].Value = "random" }}
-					@filterSelect("order", T(ctx).TrainingOrder(), rules.Order, orders)
+					@filterSelect("order", T(ctx).TrainingOrder(), rules.Order, trainingOrders(T(ctx), service.RandomTrainingOrder))
 					@filterSelect("personal", T(ctx).TrainingPersonal(), string(rules.Personal), yesNoOptions(T(ctx)))
 					@filterSelect("bull", T(ctx).Bull(), string(rules.Bull), yesNoOptions(T(ctx)))
-					@filterSelect("after_hits", T(ctx).TrainingSwitch(), rules.Change, append([]filterOption{{"round", T(ctx).TrainingEachRound()}}, numberOptions(1, 100)...))
+					{{ changes := []filterOption{{service.TrainingEachRound, trainingChangeLabel(T(ctx), 0)}} }}
+					for steps := 1; steps <= segmenttraining.MaxHits; steps++ {
+						{{ changes = append(changes, filterOption{strconv.Itoa(steps), trainingChangeLabel(T(ctx), steps)}) }}
+					}
+					@filterSelect("after_hits", T(ctx).TrainingSwitch(), rules.Change, changes)
 					@filterSelect("all_targets", T(ctx).TrainingAll(), string(rules.AllTargets), yesNoOptions(T(ctx)))
 					@filterSelect("multiplier_skips", T(ctx).FilterSkips(), string(rules.MultiplierSkips), yesNoOptions(T(ctx)))
 				case service.CricketFilter:

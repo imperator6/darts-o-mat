@@ -378,6 +378,8 @@ type Texts interface {
 	TrainingGoalScoring() string
 	TrainingGoalLimit(int) string
 	TrainingSkips() string
+	TrainingSkipsUnavailable() string
+	TrainingAfterSteps(int) string
 	TrainingHint() string
 	TrainingEachRound() string
 	TrainingCleared() string

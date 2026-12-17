@@ -314,5 +314,5 @@ func (c *Controller) trainingGoal(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		return
 	}
-	render(w, r, http.StatusOK, view.TrainingGoal(*rules, g.Settings.WithDefaults().RoundLimit))
+	render(w, r, http.StatusOK, view.TrainingPreview(*rules, g.Settings.WithDefaults().RoundLimit))
 }
