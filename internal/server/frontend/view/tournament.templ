@@ -273,8 +273,6 @@ templ tournamentStatsRow(v service.TournamentView, s stats.Summary) {
 				}
 				<td class="py-2 text-right tabular-nums">{ orDash(s.Cricket.Darts > 0, T(ctx).Decimal(s.Cricket.MPR)) }</td>
 				<td class="py-2 text-right tabular-nums">{ orDash(s.Cricket.BestLeg > 0, strconv.Itoa(s.Cricket.BestLeg)) }</td>
-			case game.ModeAroundTheClock:
-				@targetTournamentStats(s.AroundTheClock, v.Tournament.Settings.Sets > 1)
 			case game.ModeSegmentTraining:
 				@targetTournamentStats(s.SegmentTraining, v.Tournament.Settings.Sets > 1)
 		}

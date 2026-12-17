@@ -8,7 +8,6 @@ import (
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
@@ -48,7 +47,6 @@ func TestStrengths(t *testing.T) {
 	}
 	modes := []game.Settings{
 		{Mode: game.ModeX01, Rules: &x01.Settings{StartScore: 501, OutMode: x01.OutModeDouble}},
-		{Mode: game.ModeAroundTheClock, Rules: &aroundtheclock.Settings{}},
 		{Mode: game.ModeCricket, Rules: &cricket.Settings{Variant: cricket.VariantStandard}},
 		{Mode: game.ModeSegmentTraining, Rules: &segmenttraining.Settings{Inner: true, Outer: true, Double: true, Triple: true, Hits: segmenttraining.DefaultHits}},
 	}
@@ -157,8 +155,6 @@ func measure(t *testing.T, r *rand.Rand, settings game.Settings, spreadUM int) f
 		switch st := playLeg(t, r, g).(type) {
 		case x01.State:
 			darts, score = darts+st.Players[0].Stats.Darts, score+int(st.Players[0].Stats.Points)
-		case aroundtheclock.State:
-			darts, score = darts+st.Players[0].Stats.Darts, score+st.Players[0].Stats.Hits
 		case cricket.State:
 			darts, score = darts+st.Players[0].Stats.Darts, score+st.Players[0].Stats.Marks
 		case segmenttraining.State:

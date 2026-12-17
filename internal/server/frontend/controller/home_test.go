@@ -78,7 +78,7 @@ func TestTrainingClockPreset(t *testing.T) {
 		language, path, goal string
 	}{
 		{"en", "/?mode=segment_training&preset=around-the-clock", "Reach the end of the sequence"},
-		{"de", "/?mode=around_the_clock", "Ende der Reihenfolge erreichen"},
+		{"de", "/?mode=segment_training&preset=around-the-clock", "Ende der Reihenfolge erreichen"},
 	} {
 		t.Run(tc.language, func(t *testing.T) {
 			t.Parallel()
@@ -111,8 +111,8 @@ func TestTrainingClockPreset(t *testing.T) {
 				t.Fatalf("create training: %d", created.Code)
 			}
 			games, err := site.svc.ListGames(ctx, site.acc, 1)
-			if err != nil || len(games) != 1 || games[0].Game.Discipline != game.TrainingSequence {
-				t.Fatalf("created games: %+v, %v; want one in the sequence discipline", games, err)
+			if err != nil || len(games) != 1 || games[0].Game.Discipline != game.TrainingClock {
+				t.Fatalf("created games: %+v, %v; want one in the Around the Clock discipline", games, err)
 			}
 			want := segmenttraining.ClockSettings()
 			want.MultiplierSkips = true

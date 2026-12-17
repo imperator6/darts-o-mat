@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
@@ -31,7 +30,8 @@ func TestModeSettingsTables(t *testing.T) {
 	}
 	base := game.Settings{Legs: 1, Sets: 1}
 	a := create(game.Settings{Mode: game.ModeX01, Legs: base.Legs, Sets: base.Sets, Rules: &x01.Settings{StartScore: 501, OutMode: x01.OutModeDouble}})
-	b := create(game.Settings{Mode: game.ModeAroundTheClock, Legs: base.Legs, Sets: base.Sets, Rules: &aroundtheclock.Settings{Bull: true}})
+	clock := segmenttraining.ClockSettings()
+	b := create(game.Settings{Mode: game.ModeSegmentTraining, Legs: base.Legs, Sets: base.Sets, Rules: &clock})
 	c := create(game.Settings{Mode: game.ModeCricket, Legs: base.Legs, Sets: base.Sets, Rules: &cricket.Settings{Variant: cricket.VariantCutThroat, FromTen: true}})
 	d := create(game.Settings{Mode: game.ModeFreeThrow, Legs: base.Legs, Sets: base.Sets, Rules: &freethrow.Settings{}})
 	training := segmenttraining.Settings{
@@ -47,7 +47,10 @@ func TestModeSettingsTables(t *testing.T) {
 		want func(g game.Game) bool
 	}{
 		{a.ID, func(g game.Game) bool { r, ok := g.Rules.(*x01.Settings); return ok && r.StartScore == 501 }},
-		{b.ID, func(g game.Game) bool { r, ok := g.Rules.(*aroundtheclock.Settings); return ok && r.Bull }},
+		{b.ID, func(g game.Game) bool {
+			r, ok := g.Rules.(*segmenttraining.Settings)
+			return ok && *r == clock && g.Discipline == game.TrainingClock
+		}},
 		{c.ID, func(g game.Game) bool {
 			r, ok := g.Rules.(*cricket.Settings)
 			return ok && r.Variant == cricket.VariantCutThroat && r.FromTen && g.Discipline == game.CricketFromTen

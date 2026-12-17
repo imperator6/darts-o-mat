@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
+	"github.com/sj14/darts-o-mat/internal/server/domain/stats"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
 	"github.com/sj14/darts-o-mat/internal/server/store/storetest"
 	"github.com/skudra-go/ant"
@@ -21,6 +23,80 @@ import (
 	"github.com/skudra-go/ant/migrate"
 	"github.com/skudra-go/ant/schema"
 )
+
+const clockTraining = "20261217000004"
+
+func TestClockTrainingUpgrade(t *testing.T) {
+	t.Parallel()
+	for _, d := range []dialect.Dialect{sqlite.Dialect, postgres.Dialect} {
+		t.Run(d.Name(), func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			dsn := t.TempDir() + "/clock.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_txlock=immediate"
+			if d.Name() == "postgres" {
+				dsn = storetest.Postgres(t, "darts_o_mat_clock")
+			}
+			db, err := ant.Open[database](ctx, d, dsn)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			cfg, err := migrationConfig(d.Name())
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg.Skip = []string{clockTraining}
+			if err := migrate.Up(ctx, db, cfg); err != nil {
+				t.Fatal(err)
+			}
+			st := &Store{db: db}
+			create := func() game.Game {
+				g := game.Game{Settings: game.Settings{Mode: game.ModeSegmentTraining, Rules: &segmenttraining.Settings{Double: true, Hits: 10}}.WithDefaults()}
+				if err := st.CreateGame(ctx, &g); err != nil {
+					t.Fatal(err)
+				}
+				return g
+			}
+			training := create()
+			clock := create()
+			result := stats.Result{GameID: clock.ID, PlayerID: 1, Mode: "around_the_clock", Hits: 20}
+			if err := st.AddResults(ctx, []stats.Result{result}); err != nil {
+				t.Fatal(err)
+			}
+			// The two tables assigned IDs independently.
+			_, err = ant.Raw[any](db, `UPDATE games SET mode = 'around_the_clock', settings_id = ?, discipline = '' WHERE id = ?`, training.SettingsID, clock.ID).Exec(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = db.DB().ExecContext(ctx, `INSERT INTO game_settings_around_the_clock (id, bull, multiplier_skips) VALUES (1, false, true);
+				INSERT INTO last_settings (account_id, mode, settings) VALUES (1, 'around_the_clock', '{"mode":"around_the_clock","rules":{"bull":false,"multiplier_skips":true}}')`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := migrateSchema(ctx, db); err != nil {
+				t.Fatal(err)
+			}
+			got, err := st.GetGame(ctx, clock.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := segmenttraining.ClockSettings()
+			want.Bull, want.MultiplierSkips = false, true
+			if got.Discipline != game.TrainingClock || got.SettingsID == training.SettingsID || *got.Rules.(*segmenttraining.Settings) != want {
+				t.Fatalf("migrated game: %+v", got)
+			}
+			results, err := st.ListRecentResults(ctx, []int64{1}, game.ModeSegmentTraining, game.TrainingClock, 1)
+			if err != nil || len(results) != 1 || results[0].Hits != result.Hits {
+				t.Fatalf("migrated results: %+v, %v", results, err)
+			}
+			last, ok, err := st.LastSettings(ctx, 1, game.ModeSegmentTraining)
+			if err != nil || !ok || *last.Rules.(*segmenttraining.Settings) != want {
+				t.Fatalf("last settings: %+v, %v", last, err)
+			}
+			create() // The next generated ID must still be free.
+		})
+	}
+}
 
 func TestSQLiteMigrationsMatchModels(t *testing.T) {
 	t.Parallel()
@@ -280,7 +356,7 @@ func testAntColumnTypesUpgrade(t *testing.T, d dialect.Dialect, history string) 
 	const trainingShanghai = "20261217000003"
 	cfg, err := migrationConfig(d.Name())
 	check(err)
-	versions := []string{columnTypes, fillStats, fillColorsAndNumbers, segmentTraining, trainingDisciplines, finishSequence, targetAttempts, trainingShanghai}
+	versions := []string{columnTypes, fillStats, fillColorsAndNumbers, segmentTraining, trainingDisciplines, finishSequence, targetAttempts, trainingShanghai, clockTraining}
 	cfg.Skip = versions
 	check(migrate.Up(ctx, db, cfg))
 	old := &Store{db: db}

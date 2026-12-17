@@ -4506,7 +4506,7 @@ func keypad(v service.GameView, action string) templ.Component {
 	})
 }
 
-// dartInput enters the next dart. In around the clock and segment training only hitting the target or not
+// dartInput enters the next dart. In segment training only hitting the target or not
 // matters, so there are buttons for that; the full keypad is folded away for the rare
 // case someone wants to enter the exact number.
 func dartInput(v service.GameView, action string) templ.Component {

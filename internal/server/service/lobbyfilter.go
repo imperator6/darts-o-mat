@@ -5,7 +5,6 @@ import (
 	"strconv"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
@@ -59,17 +58,6 @@ type X01Filter struct {
 func (f X01Filter) Match(r game.Rules) bool {
 	rules, ok := r.(*x01.Settings)
 	return ok && (f.StartScore == 0 || rules.StartScore == f.StartScore) && (f.OutMode == 0 || rules.OutMode == f.OutMode)
-}
-
-// AroundTheClockFilter narrows down the settings of around the clock.
-type AroundTheClockFilter struct {
-	Bull            Choice // the bull as the last target
-	MultiplierSkips Choice
-}
-
-func (f AroundTheClockFilter) Match(r game.Rules) bool {
-	rules, ok := r.(*aroundtheclock.Settings)
-	return ok && f.Bull.matches(rules.Bull) && f.MultiplierSkips.matches(rules.MultiplierSkips)
 }
 
 // CricketFilter narrows down the settings of cricket.
@@ -141,9 +129,6 @@ var rulesFilters = map[game.Mode]func(url.Values) RulesFilter{
 			f.OutMode = out
 		}
 		return f
-	},
-	game.ModeAroundTheClock: func(q url.Values) RulesFilter {
-		return AroundTheClockFilter{Bull: choiceFrom(q.Get("bull")), MultiplierSkips: choiceFrom(q.Get("multiplier_skips"))}
 	},
 	game.ModeCricket: func(q url.Values) RulesFilter {
 		f := CricketFilter{FromTen: choiceFrom(q.Get("from_ten"))}
@@ -227,7 +212,7 @@ func (f LobbyFilter) Apply(lobbies []OpenLobby) []OpenLobby {
 
 // LobbyFilterFromQuery reads the filter from the query of a request: format, mode and the
 // settings of the mode (see rulesFilters: start_score and out_mode for x01, bull and
-// multiplier_skips for around_the_clock, yes or no, variant and from_ten (yes or no) for
+// multiplier_skips for segment_training, yes or no, variant and from_ten (yes or no) for
 // cricket, inner, outer, single, double, triple and any (yes or no) and hits for segment_training),
 // legs, sets, bull_off and board_only (yes or no), and form=yes for about the
 // own strength. The settings of a mode count only with the mode, as the form shows them

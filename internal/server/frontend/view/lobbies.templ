@@ -51,7 +51,7 @@ templ quickMatch(boards []board.Board) {
 		<div class="flex flex-wrap items-center gap-2">
 			<select name="mode" class={ inputClass, "w-auto! py-2!" } aria-label={ T(ctx).GameMode() }>
 				<option value={ string(game.ModeX01) }>X01</option>
-				<option value={ string(game.ModeAroundTheClock) }>{ T(ctx).AroundTheClock() }</option>
+				<option value={ string(game.ModeSegmentTraining) + ":" + string(game.TrainingClock) }>{ T(ctx).AroundTheClock() }</option>
 				<option value={ string(game.ModeSegmentTraining) }>{ T(ctx).SegmentTraining() }</option>
 				<option value={ string(game.ModeCricket) }>{ T(ctx).Cricket() }</option>
 			</select>
@@ -82,8 +82,7 @@ templ lobbyFilter(f service.LobbyFilter) {
 			})
 			@filterSelect("mode", T(ctx).GameMode(), string(f.Mode), []filterOption{
 				{string(game.ModeX01), "X01"},
-				{string(game.ModeAroundTheClock), T(ctx).AroundTheClock()},
-				{string(game.ModeSegmentTraining), T(ctx).SegmentTraining()},
+				{string(game.ModeSegmentTraining), T(ctx).TargetTraining()},
 				{string(game.ModeCricket), T(ctx).Cricket()},
 			})
 			switch rules := f.Rules.(type) {
@@ -94,9 +93,6 @@ templ lobbyFilter(f service.LobbyFilter) {
 						{"double", T(ctx).Double()},
 						{"master", T(ctx).DoubleOrTriple()},
 					})
-				case service.AroundTheClockFilter:
-					@filterSelect("bull", T(ctx).FilterBull(), string(rules.Bull), yesNoOptions(T(ctx)))
-					@filterSelect("multiplier_skips", T(ctx).FilterSkips(), string(rules.MultiplierSkips), yesNoOptions(T(ctx)))
 				case service.SegmentTrainingFilter:
 					@filterSelect("inner", T(ctx).Inner(), string(rules.Inner), yesNoOptions(T(ctx)))
 					@filterSelect("outer", T(ctx).Outer(), string(rules.Outer), yesNoOptions(T(ctx)))

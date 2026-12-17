@@ -123,7 +123,6 @@ func TestBotStrength(t *testing.T) {
 		want  string
 	}{
 		{"mode=x01&position=500", http.StatusOK, " average"},
-		{"mode=around_the_clock&position=500", http.StatusOK, " hits"},
 		{"mode=segment_training&position=500", http.StatusOK, " hits"},
 		{"mode=cricket&position=500", http.StatusOK, " MPR"},
 		{"mode=darts&position=500", http.StatusBadRequest, ""},

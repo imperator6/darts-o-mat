@@ -667,13 +667,14 @@ func (a *API) listLobbies(w http.ResponseWriter, r *http.Request) {
 // {"mode": "x01", "board_id": 1}, the board optional.
 func (a *API) quickMatch(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Mode    game.Mode `json:"mode"`
-		BoardID *int64    `json:"board_id"`
+		Discipline game.Discipline `json:"discipline"`
+		Mode       game.Mode       `json:"mode"`
+		BoardID    *int64          `json:"board_id"`
 	}
 	if !decode(w, r, &req) {
 		return
 	}
-	v, err := a.svc.QuickMatch(r.Context(), auth.Account(r.Context()), req.Mode, req.BoardID)
+	v, err := a.svc.QuickMatch(r.Context(), auth.Account(r.Context()), req.Mode, req.Discipline, req.BoardID)
 	respond(w, http.StatusOK, v, err)
 }
 

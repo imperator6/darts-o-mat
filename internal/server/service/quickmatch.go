@@ -11,12 +11,18 @@ import (
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/account"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 )
 
 // QuickSettings are the rules of a quick match of the mode: one leg, no bull-off, the
 // highest round limit and a minute per turn.
-func QuickSettings(mode game.Mode) game.Settings {
+func QuickSettings(mode game.Mode, discipline game.Discipline) game.Settings {
 	s := DefaultSettings(mode)
+	if mode == game.ModeSegmentTraining && discipline == game.TrainingClock {
+		clock := segmenttraining.ClockSettings()
+		s.Rules = &clock
+		s.Discipline = game.TrainingClock
+	}
 	s.TurnSeconds = 60
 	return s
 }
@@ -29,18 +35,22 @@ func IsQuickMatch(g game.Game) bool {
 
 func isQuick(s game.Settings, l game.Lobby) bool {
 	s.SettingsID = 0
-	return l.Seats == 2 && !l.BoardOnly && reflect.DeepEqual(s, QuickSettings(s.Mode))
+	return l.Seats == 2 && !l.BoardOnly && reflect.DeepEqual(s, QuickSettings(s.Mode, s.Discipline))
 }
 
 // QuickMatch puts the account's own player into a quick match of the mode, on the board if
 // one is given: into the oldest waiting one whose player fits theirs by now (OpenLobby.Fits:
 // the longer it waited, the further apart they may be), else into a new one where they wait
 // for an opponent. The game starts as soon as the second player is in.
-func (s *Service) QuickMatch(ctx context.Context, acc account.Account, mode game.Mode, boardID *int64) (GameView, error) {
+func (s *Service) QuickMatch(ctx context.Context, acc account.Account, mode game.Mode, discipline game.Discipline, boardID *int64) (GameView, error) {
 	if game.NewRules(mode) == nil {
 		return GameView{}, fmt.Errorf("%w: unknown mode %q", ErrInvalid, mode)
 	}
-	lobbies, err := s.quickLobbies(ctx, acc, mode, nil)
+	settings := QuickSettings(mode, discipline)
+	if settings.Discipline != discipline {
+		return GameView{}, fmt.Errorf("%w: unknown quick match discipline %q", ErrInvalid, discipline)
+	}
+	lobbies, err := s.quickLobbies(ctx, acc, mode, discipline, nil)
 	if err != nil {
 		return GameView{}, err
 	}
@@ -51,7 +61,7 @@ func (s *Service) QuickMatch(ctx context.Context, acc account.Account, mode game
 	case ok:
 		return s.Game(ctx, acc, id)
 	}
-	return s.createGame(ctx, acc, game.Game{Settings: QuickSettings(mode), Lobby: game.Lobby{Seats: 2}}, 0, boardID)
+	return s.createGame(ctx, acc, game.Game{Settings: settings, Lobby: game.Lobby{Seats: 2}}, 0, boardID)
 }
 
 // QuickMatchMove moves the account's player from the quick match they wait in alone to an
@@ -70,7 +80,7 @@ func (s *Service) QuickMatchMove(ctx context.Context, acc account.Account, gameI
 	if v.Started || !IsQuickMatch(g) || len(g.Participants) != 1 || g.Participants[0].PlayerID != acc.PlayerID {
 		return gameID, time.Time{}, nil
 	}
-	lobbies, err := s.quickLobbies(ctx, acc, g.Settings.Mode, &g)
+	lobbies, err := s.quickLobbies(ctx, acc, g.Mode, g.Discipline, &g)
 	if err != nil {
 		return 0, time.Time{}, err
 	}
@@ -86,21 +96,21 @@ func (s *Service) QuickMatchMove(ctx context.Context, acc account.Account, gameI
 		return id, time.Time{}, err
 	}
 	// Someone else was faster: search again, or wait in a new one, whose page asks anew.
-	v, err = s.QuickMatch(ctx, acc, g.Settings.Mode, boardID)
+	v, err = s.QuickMatch(ctx, acc, g.Mode, g.Discipline, boardID)
 	return v.Game.ID, time.Time{}, err
 }
 
 // quickLobbies returns the waiting quick matches of others in the mode, oldest first; with
 // older, only those older than it. Older goes by the ID, which grows strictly, unlike
 // created_at (SQLite keeps whole seconds).
-func (s *Service) quickLobbies(ctx context.Context, acc account.Account, mode game.Mode, older *game.Game) ([]OpenLobby, error) {
+func (s *Service) quickLobbies(ctx context.Context, acc account.Account, mode game.Mode, discipline game.Discipline, older *game.Game) ([]OpenLobby, error) {
 	lobbies, err := s.OpenLobbies(ctx, acc)
 	if err != nil {
 		return nil, err
 	}
 	var quick []OpenLobby
 	for _, l := range lobbies {
-		if !l.Tournament && l.Settings.Mode == mode && isQuick(l.Settings, game.Lobby{Seats: l.Seats, BoardOnly: l.BoardOnly}) && (older == nil || l.ID < older.ID) {
+		if !l.Tournament && l.Settings.Mode == mode && l.Settings.Discipline == discipline && isQuick(l.Settings, game.Lobby{Seats: l.Seats, BoardOnly: l.BoardOnly}) && (older == nil || l.ID < older.ID) {
 			quick = append(quick, l)
 		}
 	}

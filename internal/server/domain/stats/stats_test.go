@@ -7,7 +7,6 @@ import (
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
@@ -40,15 +39,6 @@ func TestForm(t *testing.T) {
 	x01 = append(x01, Result{Mode: game.ModeX01, Darts: 15, Points: 198})
 	if form, ok := Form(game.ModeX01, x01); !ok || form != 50 {
 		t.Errorf("x01 form = %v, %v; want 50 (1000 points in 60 darts)", form, ok)
-	}
-
-	atc := []Result{
-		{Mode: game.ModeAroundTheClock, Darts: 40, Hits: 20},
-		{Mode: game.ModeAroundTheClock, Darts: 50, Hits: 20},
-		{Mode: game.ModeAroundTheClock, Darts: 10, Hits: 0},
-	}
-	if form, ok := Form(game.ModeAroundTheClock, atc); !ok || form != 0.4 {
-		t.Errorf("around the clock form = %v, %v; want 0.4 (40 hits in 100 darts)", form, ok)
 	}
 
 	cr := []Result{
@@ -92,8 +82,8 @@ func TestSummaryAddsCricket(t *testing.T) {
 	if c.Tournaments != 1 || c.TournamentWins != 1 || c.GamesLeft != 1 {
 		t.Errorf("cricket tournaments = %d/%d, left = %d; want 1/1, 1", c.Tournaments, c.TournamentWins, c.GamesLeft)
 	}
-	if s.X01.Games != 1 || s.X01.Tournaments != 0 || s.X01.GamesLeft != 0 || s.AroundTheClock.Any() {
-		t.Errorf("another mode counted cricket's: x01 %+v, around the clock %+v", s.X01, s.AroundTheClock)
+	if s.X01.Games != 1 || s.X01.Tournaments != 0 || s.X01.GamesLeft != 0 || s.SegmentTraining.Any() {
+		t.Errorf("another mode counted cricket's: x01 %+v, around the clock %+v", s.X01, s.SegmentTraining)
 	}
 	if (Summary{}).Cricket.MPR != 0 {
 		t.Error("MPR without darts isn't 0")
@@ -124,6 +114,9 @@ func TestSummaryAddsSegmentTraining(t *testing.T) {
 func TestTargetResultsCountHitsRatherThanProgress(t *testing.T) {
 	t.Parallel()
 	const playerID = 7
+	clock := segmenttraining.ClockSettings()
+	clock.Bull = false
+	clock.MultiplierSkips = true
 	var summary Summary
 	summary.Player = player.Player{ID: playerID}
 	for _, tc := range []struct {
@@ -133,8 +126,8 @@ func TestTargetResultsCountHitsRatherThanProgress(t *testing.T) {
 		hits  int
 	}{
 		{
-			mode:  game.ModeAroundTheClock,
-			rules: &aroundtheclock.Settings{MultiplierSkips: true},
+			mode:  game.ModeSegmentTraining,
+			rules: &clock,
 			darts: []throw.Dart{
 				{Number: 1, Segment: dartboard.Triple}, {Segment: dartboard.Miss},
 				{Number: 4, Segment: dartboard.Triple}, {Number: 7, Segment: dartboard.Triple},
@@ -167,11 +160,8 @@ func TestTargetResultsCountHitsRatherThanProgress(t *testing.T) {
 		}
 		summary.Add(state)
 	}
-	if got := summary.AroundTheClock; got.Games != 1 || got.Hits != 7 || got.Darts != 8 || got.HitRate != 7.0/8 {
-		t.Errorf("around the clock totals = %+v, want 7 hits in 8 darts", got)
-	}
-	if got := summary.SegmentTraining; got.Games != 1 || got.Hits != 3 || got.Darts != 4 || got.HitRate != 3.0/4 {
-		t.Errorf("segment training totals = %+v, want 3 hits in 4 darts", got)
+	if got := summary.SegmentTraining; got.Games != 2 || got.Hits != 10 || got.Darts != 12 || got.HitRate != 10.0/12 {
+		t.Errorf("segment training totals = %+v, want 10 hits in 12 darts", got)
 	}
 }
 
@@ -179,7 +169,6 @@ func TestFormStep(t *testing.T) {
 	t.Parallel()
 	for mode, want := range map[game.Mode]float64{
 		game.ModeX01:             5,
-		game.ModeAroundTheClock:  0.05,
 		game.ModeCricket:         0.3,
 		game.ModeSegmentTraining: 0.05,
 	} {
@@ -206,9 +195,9 @@ func TestFormWait(t *testing.T) {
 		{game.ModeX01, 40, 70, 150 * time.Second, true}, // 6 steps
 		{game.ModeX01, 20, 90, 179 * time.Second, false},
 		{game.ModeX01, 20, 90, FormAnyone, true},
-		{game.ModeAroundTheClock, 0.40, 0.45, 0, true},
-		{game.ModeAroundTheClock, 0.40, 0.46, 0, false},
-		{game.ModeAroundTheClock, 0.30, 0.40, time.Minute, true},
+		{game.ModeSegmentTraining, 0.40, 0.45, 0, true},
+		{game.ModeSegmentTraining, 0.40, 0.46, 0, false},
+		{game.ModeSegmentTraining, 0.30, 0.40, time.Minute, true},
 		{game.ModeCricket, 2.0, 2.3, 0, true},
 		{game.ModeCricket, 2.0, 2.4, 0, false},
 		{game.ModeCricket, 2.0, 2.4, 30 * time.Second, true},

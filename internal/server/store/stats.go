@@ -82,8 +82,8 @@ func (store *Store) ListPositions(ctx context.Context, playerID int64, mode game
 		WHERE p.player_id = ?`
 	args := []any{playerID}
 	if mode == stats.TargetTraining {
-		query += " AND g.mode IN (?, ?)"
-		args = append(args, game.ModeAroundTheClock, game.ModeSegmentTraining)
+		query += " AND g.mode = ?"
+		args = append(args, game.ModeSegmentTraining)
 	} else {
 		query += " AND g.discipline = ?"
 		args = append(args, discipline)

@@ -99,7 +99,7 @@ func TestFreeThrowRefusesWhatNeedsAWinner(t *testing.T) {
 			t.Errorf("free throw with %s: %v, want ErrNoWinner (an ErrInvalid)", name, err)
 		}
 	}
-	if _, err := s.QuickMatch(ctx, anna, game.ModeFreeThrow, nil); !errors.Is(err, game.ErrNoWinner) || !errors.Is(err, ErrInvalid) {
+	if _, err := s.QuickMatch(ctx, anna, game.ModeFreeThrow, game.StandardDiscipline, nil); !errors.Is(err, game.ErrNoWinner) || !errors.Is(err, ErrInvalid) {
 		t.Errorf("quick match of free throw: %v, want ErrNoWinner (an ErrInvalid)", err)
 	}
 }

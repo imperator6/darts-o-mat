@@ -8,7 +8,6 @@ import (
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/targets"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
@@ -86,7 +85,9 @@ func TestTargetTrainingStats(t *testing.T) {
 		throw.Dart{Number: 20, Segment: dartboard.Double},
 		throw.Dart{Number: 25, Segment: dartboard.Bullseye},
 	)
-	clock := play(game.Settings{Mode: game.ModeAroundTheClock, Rules: &aroundtheclock.Settings{Bull: true, MultiplierSkips: true}}, clockDarts)
+	rules := segmenttraining.ClockSettings()
+	rules.MultiplierSkips = true
+	clock := play(game.Settings{Mode: game.ModeSegmentTraining, Rules: &rules}, clockDarts)
 	old := stats.ResultsOf(clock.Game, clock.State)
 	if len(old) != 1 {
 		t.Fatalf("want one clock result, got %+v", old)
@@ -114,7 +115,7 @@ func TestTargetTrainingStats(t *testing.T) {
 	check(all, legacy)
 	offset += game.CompleteAfter + time.Second
 	check(all, targets.KindCounts{"any": legacy["any"], "bull": legacy["bull"], "double": {Hits: 1, Attempts: 2}})
-	check(stats.Filter{Mode: game.ModeAroundTheClock}, legacy)
+	check(stats.Filter{Mode: game.ModeSegmentTraining, Discipline: game.TrainingClock}, legacy)
 	check(stats.Filter{Mode: game.ModeSegmentTraining, Discipline: game.TrainingDoubles}, targets.KindCounts{"double": {Hits: 1, Attempts: 2}})
 	check(stats.Filter{Mode: stats.TargetTraining, Opponents: stats.AgainstBots}, nil)
 	stored, err := s.store.ListResults(ctx, []int64{anna.PlayerID})

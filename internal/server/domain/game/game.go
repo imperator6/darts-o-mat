@@ -37,7 +37,6 @@ type Mode string
 
 const (
 	ModeX01             Mode = "x01"
-	ModeAroundTheClock  Mode = "around_the_clock"
 	ModeCricket         Mode = "cricket"
 	ModeFreeThrow       Mode = "free_throw"
 	ModeSegmentTraining Mode = "segment_training"
@@ -63,6 +62,7 @@ const CricketFromTen Discipline = "10-20"
 const (
 	TrainingDoubles  Discipline = "doubles"
 	TrainingTriples  Discipline = "triples"
+	TrainingClock    Discipline = "around_the_clock"
 	TrainingSequence Discipline = "sequence"
 	TrainingShanghai Discipline = "shanghai"
 )
@@ -381,7 +381,7 @@ func (g Game) WaitsForTakeout() bool {
 	return slices.ContainsFunc(g.Participants, func(p Participant) bool { return p.BoardID != nil })
 }
 
-// State is a replayed game's state, of its mode's type: x01.State, aroundtheclock.State,
+// State is a replayed game's state, of its mode's type: x01.State, segmenttraining.State,
 // cricket.State, segmenttraining.State or freethrow.State. The part all modes share is its turn.State.
 type State interface {
 	Common() turn.State

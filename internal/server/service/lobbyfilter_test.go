@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
@@ -20,8 +19,11 @@ func TestLobbyFilterMatch(t *testing.T) {
 	t.Parallel()
 	x501 := game.Settings{Mode: game.ModeX01, Legs: 3, Sets: 1, BullOff: true, Rules: &x01.Settings{StartScore: 501, OutMode: x01.OutModeDouble}}
 	x301 := game.Settings{Mode: game.ModeX01, Legs: 1, Sets: 2, TurnSeconds: 60, Rules: &x01.Settings{StartScore: 301, OutMode: x01.OutModeSingle}}
-	atc := game.Settings{Mode: game.ModeAroundTheClock, Legs: 1, Sets: 1, Rules: &aroundtheclock.Settings{}}
-	atcBull := game.Settings{Mode: game.ModeAroundTheClock, Legs: 1, Sets: 1, Rules: &aroundtheclock.Settings{Bull: true}}
+	clock := segmenttraining.ClockSettings()
+	withoutBull := clock
+	withoutBull.Bull = false
+	atc := game.Settings{Mode: game.ModeSegmentTraining, Legs: 1, Sets: 1, Rules: &withoutBull}
+	atcBull := game.Settings{Mode: game.ModeSegmentTraining, Legs: 1, Sets: 1, Rules: &clock}
 	cricketStd := game.Settings{Mode: game.ModeCricket, Legs: 1, Sets: 1, Rules: &cricket.Settings{Variant: cricket.VariantStandard}}
 	cricketTen := game.Settings{Mode: game.ModeCricket, Legs: 1, Sets: 1, Rules: &cricket.Settings{Variant: cricket.VariantStandard, FromTen: true}}
 	segment := game.Settings{Mode: game.ModeSegmentTraining, Legs: 1, Sets: 1, Rules: &segmenttraining.Settings{Inner: true, Single: true, Outer: false, Double: true, Triple: false, Hits: 15}}
@@ -40,15 +42,15 @@ func TestLobbyFilterMatch(t *testing.T) {
 		{"knockout, a knockout", LobbyFilter{Format: "knockout"}, lobbyOf(x501, true, tournament.Knockout), true},
 		{"knockout, a round robin", LobbyFilter{Format: "knockout"}, lobbyOf(x501, true, tournament.RoundRobin), false},
 		{"knockout, a game", LobbyFilter{Format: "knockout"}, lobbyOf(x501, false, ""), false},
-		{"mode", LobbyFilter{Mode: game.ModeAroundTheClock}, lobbyOf(x501, false, ""), false},
+		{"mode", LobbyFilter{Mode: game.ModeSegmentTraining}, lobbyOf(x501, false, ""), false},
 		{"start score", LobbyFilter{Rules: X01Filter{StartScore: 501}}, lobbyOf(x501, false, ""), true},
 		{"other start score", LobbyFilter{Rules: X01Filter{StartScore: 301}}, lobbyOf(x501, false, ""), false},
 		{"start score never fits Around the Clock", LobbyFilter{Rules: X01Filter{StartScore: 501}}, lobbyOf(atc, false, ""), false},
-		{"bull at the end", LobbyFilter{Rules: AroundTheClockFilter{Bull: Yes}}, lobbyOf(atcBull, false, ""), true},
-		{"without the bull", LobbyFilter{Rules: AroundTheClockFilter{Bull: No}}, lobbyOf(atcBull, false, ""), false},
-		{"without skips", LobbyFilter{Rules: AroundTheClockFilter{MultiplierSkips: No}}, lobbyOf(atc, false, ""), true},
-		{"with skips", LobbyFilter{Rules: AroundTheClockFilter{MultiplierSkips: Yes}}, lobbyOf(atc, false, ""), false},
-		{"the bull never fits X01", LobbyFilter{Rules: AroundTheClockFilter{Bull: No}}, lobbyOf(x501, false, ""), false},
+		{"bull at the end", LobbyFilter{Rules: SegmentTrainingFilter{Bull: Yes}}, lobbyOf(atcBull, false, ""), true},
+		{"without the bull", LobbyFilter{Rules: SegmentTrainingFilter{Bull: No}}, lobbyOf(atcBull, false, ""), false},
+		{"without skips", LobbyFilter{Rules: SegmentTrainingFilter{MultiplierSkips: No}}, lobbyOf(atc, false, ""), true},
+		{"with skips", LobbyFilter{Rules: SegmentTrainingFilter{MultiplierSkips: Yes}}, lobbyOf(atc, false, ""), false},
+		{"the bull never fits X01", LobbyFilter{Rules: SegmentTrainingFilter{Bull: No}}, lobbyOf(x501, false, ""), false},
 		{"cricket variant", LobbyFilter{Rules: CricketFilter{Variant: cricket.VariantStandard}}, lobbyOf(cricketStd, false, ""), true},
 		{"other cricket variant", LobbyFilter{Rules: CricketFilter{Variant: cricket.VariantCutThroat}}, lobbyOf(cricketStd, false, ""), false},
 		{"cricket from ten", LobbyFilter{Rules: CricketFilter{FromTen: Yes}}, lobbyOf(cricketTen, false, ""), true},
@@ -81,7 +83,7 @@ func TestLobbyFilterMatch(t *testing.T) {
 func TestLobbyFilterApply(t *testing.T) {
 	t.Parallel()
 	a := OpenLobby{ID: 1, Settings: game.Settings{Mode: game.ModeX01, Legs: 1, Sets: 1, Rules: &x01.Settings{StartScore: 501, OutMode: x01.OutModeDouble}}}
-	b := OpenLobby{ID: 2, Settings: game.Settings{Mode: game.ModeAroundTheClock, Legs: 1, Sets: 1, Rules: &aroundtheclock.Settings{}}}
+	b := OpenLobby{ID: 2, Settings: game.Settings{Mode: game.ModeSegmentTraining, Legs: 1, Sets: 1, Rules: &segmenttraining.Settings{Any: true, Hits: 20}}}
 	c := OpenLobby{ID: 3, Settings: a.Settings}
 	all := []OpenLobby{a, b, c}
 
@@ -115,8 +117,8 @@ func TestLobbyFilterFromQuery(t *testing.T) {
 	}
 
 	// The settings of a mode count only with that mode, as the form shows them only then.
-	q, _ = url.ParseQuery("mode=around_the_clock&bull=yes&multiplier_skips=no&start_score=501&out_mode=double")
-	if got, want := LobbyFilterFromQuery(q), (LobbyFilter{Mode: game.ModeAroundTheClock, Rules: AroundTheClockFilter{Bull: Yes, MultiplierSkips: No}}); got != want {
+	q, _ = url.ParseQuery("mode=segment_training&bull=yes&multiplier_skips=no&start_score=501&out_mode=double")
+	if got, want := LobbyFilterFromQuery(q), (LobbyFilter{Mode: game.ModeSegmentTraining, Rules: SegmentTrainingFilter{Bull: Yes, MultiplierSkips: No}}); got != want {
 		t.Errorf("Around the Clock: got %+v, want %+v", got, want)
 	}
 	q, _ = url.ParseQuery("mode=cricket&variant=cut-throat&from_ten=yes&bull=yes")

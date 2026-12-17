@@ -1,7 +1,7 @@
 {
   "format": 1,
   "dialect": "sqlite",
-  "latest": "20261217000003_training_shanghai",
+  "latest": "20261217000004_clock_training",
   "tables": [
     {
       "name": "accounts",
@@ -325,30 +325,6 @@
           ]
         }
       ]
-    },
-    {
-      "name": "game_settings_around_the_clock",
-      "columns": [
-        {
-          "name": "id",
-          "type": "integer",
-          "identity": true
-        },
-        {
-          "name": "bull",
-          "type": "boolean"
-        },
-        {
-          "name": "multiplier_skips",
-          "type": "boolean"
-        }
-      ],
-      "primaryKey": {
-        "name": "game_settings_around_the_clock_pkey",
-        "columns": [
-          "id"
-        ]
-      }
     },
     {
       "name": "game_settings_cricket",

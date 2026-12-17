@@ -2403,7 +2403,7 @@ func newGame(m HomeModel) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = modeTile(game.ModeSegmentTraining, m.Mode, T(ctx).SegmentTraining(), T(ctx).SegmentTrainingDescription(), "T20").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = modeTile(game.ModeSegmentTraining, m.Mode, T(ctx).TargetTraining(), T(ctx).SegmentTrainingDescription(), "T20").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

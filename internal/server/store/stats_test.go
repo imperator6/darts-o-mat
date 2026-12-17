@@ -69,7 +69,7 @@ func testListRecentResults(t *testing.T, st *Store) {
 		results = append(results, stats.Result{GameID: id, PlayerID: 1, Mode: game.ModeX01})
 	}
 	results = append(results,
-		stats.Result{GameID: 26, PlayerID: 1, Mode: game.ModeAroundTheClock},
+		stats.Result{GameID: 26, PlayerID: 1, Mode: game.ModeSegmentTraining},
 		stats.Result{GameID: 1, PlayerID: 2, Mode: game.ModeX01},
 		stats.Result{GameID: 2, PlayerID: 2, Mode: game.ModeX01},
 		stats.Result{GameID: 3, PlayerID: 3, Mode: game.ModeX01}, // not asked for

@@ -221,7 +221,7 @@ func TestStatsOfCompletedGames(t *testing.T) {
 	if got, err = s.Stats(ctx, anna, stats.Filter{Mode: game.ModeX01}); err != nil || got[0].Heat.Darts != 1 {
 		t.Errorf("heat of x01 = %+v, %v, want the one camera dart", got[0].Heat, err)
 	}
-	if got, err = s.Stats(ctx, anna, stats.Filter{Mode: game.ModeAroundTheClock}); err != nil || got[0].Heat.Darts != 0 {
+	if got, err = s.Stats(ctx, anna, stats.Filter{Mode: game.ModeSegmentTraining}); err != nil || got[0].Heat.Darts != 0 {
 		t.Errorf("heat of around the clock = %+v, %v, want no dart", got[0].Heat, err)
 	}
 

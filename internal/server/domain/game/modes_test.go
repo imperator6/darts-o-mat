@@ -6,9 +6,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 )
 
@@ -19,7 +19,7 @@ func TestRulesMustFitTheMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, s := range map[string]Settings{
-		"rules of another mode": {Mode: ModeX01, Legs: 1, Sets: 1, Rules: &aroundtheclock.Settings{}},
+		"rules of another mode": {Mode: ModeX01, Legs: 1, Sets: 1, Rules: &segmenttraining.Settings{}},
 		"no rules":              {Mode: ModeX01, Legs: 1, Sets: 1},
 		"unknown mode":          {Mode: "darts-bowling", Legs: 1, Sets: 1, Rules: &x01.Settings{StartScore: 501, OutMode: x01.OutModeDouble}},
 		"invalid rules":         {Mode: ModeX01, Legs: 1, Sets: 1, Rules: &x01.Settings{}},
@@ -51,21 +51,37 @@ func TestDisciplines(t *testing.T) {
 	if d := DisciplineOf(ModeCricket, &cricket.Settings{Variant: cricket.VariantCutThroat, FromTen: true}); d != CricketFromTen {
 		t.Errorf("discipline of cricket from 10 = %q, want %q", d, CricketFromTen)
 	}
+	clock := segmenttraining.ClockSettings()
+	clock.First, clock.Last = 1, 20
+	clock.Bull = false
+	clock.MultiplierSkips = true
+	if d := DisciplineOf(ModeSegmentTraining, &clock); d != TrainingClock {
+		t.Errorf("clock without bull and with skips: got %q", d)
+	}
+	clock.First = 15
+	if d := DisciplineOf(ModeSegmentTraining, &clock); d != TrainingSequence {
+		t.Errorf("shortened clock: got %q, want sequence", d)
+	}
+	clock.First, clock.Double = 1, true
+	if d := DisciplineOf(ModeSegmentTraining, &clock); d != TrainingSequence {
+		t.Errorf("sequence with extra double targets: got %q, want sequence", d)
+	}
 }
 
 // The rules are written as "rules", and read into the type of the mode once it is prepared.
 func TestRulesJSON(t *testing.T) {
 	t.Parallel()
-	out, err := json.Marshal(Settings{Mode: ModeAroundTheClock, Rules: &aroundtheclock.Settings{Bull: true}})
+	clock := segmenttraining.ClockSettings()
+	out, err := json.Marshal(Settings{Mode: ModeSegmentTraining, Rules: &clock})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var s Settings
-	s.Rules = NewRules(ModeAroundTheClock)
+	s.Rules = NewRules(ModeSegmentTraining)
 	if err := json.Unmarshal(out, &s); err != nil {
 		t.Fatal(err)
 	}
-	if r, ok := s.Rules.(*aroundtheclock.Settings); !ok || !r.Bull {
+	if r, ok := s.Rules.(*segmenttraining.Settings); !ok || *r != clock {
 		t.Errorf("rules read back = %#v from %s", s.Rules, out)
 	}
 	if NewRules("nope") != nil {

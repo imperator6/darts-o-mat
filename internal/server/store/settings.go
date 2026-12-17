@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
@@ -40,27 +39,6 @@ var modeTables = map[game.Mode]modeTable{
 		},
 		load: func(ctx context.Context, db *database, by map[int64][]*game.Settings) error {
 			rows, err := listRows(ctx, db.X01.Where(ant.In(&x01Cols.ID, settingsIDs(by)...)))
-			if err != nil {
-				return err
-			}
-			for _, r := range rows {
-				for _, s := range by[r.ID] {
-					settings := r.Settings
-					s.Rules = &settings
-				}
-			}
-			return nil
-		},
-	},
-	game.ModeAroundTheClock: {
-		table: "game_settings_around_the_clock",
-		save: func(ctx context.Context, db *database, s *game.Settings) (int64, error) {
-			row := aroundTheClockRow{Settings: *s.Rules.(*aroundtheclock.Settings)}
-			err := db.AroundTheClock.Insert(ctx, &row)
-			return row.ID, err
-		},
-		load: func(ctx context.Context, db *database, by map[int64][]*game.Settings) error {
-			rows, err := listRows(ctx, db.AroundTheClock.Where(ant.In(&aroundTheClockCols.ID, settingsIDs(by)...)))
 			if err != nil {
 				return err
 			}
@@ -146,15 +124,6 @@ type x01Row struct {
 
 func (x01Row) Configure(b *ant.ModelBuilder[x01Row]) {
 	b.Table("game_settings_x01")
-}
-
-type aroundTheClockRow struct {
-	ID int64
-	aroundtheclock.Settings
-}
-
-func (aroundTheClockRow) Configure(b *ant.ModelBuilder[aroundTheClockRow]) {
-	b.Table("game_settings_around_the_clock")
 }
 
 type cricketRow struct {

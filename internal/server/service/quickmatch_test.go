@@ -8,7 +8,6 @@ import (
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/account"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/stats"
@@ -34,10 +33,10 @@ func TestQuickMatch(t *testing.T) {
 	s := newService(t)
 	anna, ben := register(t, s, "anna"), register(t, s, "ben")
 
-	if _, err := s.QuickMatch(ctx, anna, "darts", nil); !errors.Is(err, ErrInvalid) {
+	if _, err := s.QuickMatch(ctx, anna, "darts", game.StandardDiscipline, nil); !errors.Is(err, ErrInvalid) {
 		t.Errorf("unknown mode: %v, want ErrInvalid", err)
 	}
-	waiting, err := s.QuickMatch(ctx, anna, game.ModeX01, nil)
+	waiting, err := s.QuickMatch(ctx, anna, game.ModeX01, game.StandardDiscipline, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,18 +46,18 @@ func TestQuickMatch(t *testing.T) {
 	if moved, next, err := s.QuickMatchMove(ctx, anna, waiting.Game.ID); err != nil || moved != waiting.Game.ID || !next.IsZero() {
 		t.Errorf("anna, alone, moves to %d, next check %v, %v; want to stay, no check", moved, next, err)
 	}
-	v, err := s.QuickMatch(ctx, ben, game.ModeX01, nil)
+	v, err := s.QuickMatch(ctx, ben, game.ModeX01, game.StandardDiscipline, nil)
 	if err != nil || v.Game.ID != waiting.Game.ID || !v.Started {
 		t.Fatalf("ben's quick match: game %d started %v, %v; want anna's, started", v.Game.ID, v.Started, err)
 	}
 	// Around the clock is another queue.
 	carla := register(t, s, "carla")
-	if v, err := s.QuickMatch(ctx, carla, game.ModeAroundTheClock, nil); err != nil || v.Started {
+	if v, err := s.QuickMatch(ctx, carla, game.ModeSegmentTraining, game.TrainingClock, nil); err != nil || v.Started {
 		t.Errorf("carla's around the clock: started %v, %v; want waiting", v.Started, err)
-	} else if !v.Game.Rules.(*aroundtheclock.Settings).Bull {
+	} else if !IsQuickMatch(v.Game) || *v.Game.Rules.(*segmenttraining.Settings) != segmenttraining.ClockSettings() {
 		t.Error("around the clock quick matches should end with the bull")
 	}
-	training, err := s.QuickMatch(ctx, register(t, s, "emma"), game.ModeSegmentTraining, nil)
+	training, err := s.QuickMatch(ctx, register(t, s, "emma"), game.ModeSegmentTraining, game.StandardDiscipline, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,8 +65,12 @@ func TestQuickMatch(t *testing.T) {
 	if training.Started || !IsQuickMatch(training.Game) || *training.Game.Rules.(*segmenttraining.Settings) != want {
 		t.Errorf("unexpected segment training quick match: %+v", training.Game.Settings)
 	}
+	joined, err := s.QuickMatch(ctx, register(t, s, "fred"), game.ModeSegmentTraining, game.TrainingClock, nil)
+	if err != nil || !joined.Started || joined.Game.Discipline != game.TrainingClock {
+		t.Fatalf("expected to join the waiting clock game: %+v, %v", joined.Game.Settings, err)
+	}
 	// Cricket is played the standard way.
-	if v, err := s.QuickMatch(ctx, register(t, s, "dora"), game.ModeCricket, nil); err != nil || v.Started || !IsQuickMatch(v.Game) ||
+	if v, err := s.QuickMatch(ctx, register(t, s, "dora"), game.ModeCricket, game.StandardDiscipline, nil); err != nil || v.Started || !IsQuickMatch(v.Game) ||
 		v.Game.Rules.(*cricket.Settings).Variant != cricket.VariantStandard || v.Game.Rules.(*cricket.Settings).FromTen {
 		t.Errorf("dora's cricket: started %v, %+v, %v; want a waiting standard quick match", v.Started, v.Game.Settings, err)
 	}
@@ -86,7 +89,7 @@ func TestQuickMatchWidens(t *testing.T) {
 	withForm(t, s, ben, 70)
 	withForm(t, s, carla, 44)
 
-	annas, err := s.QuickMatch(ctx, anna, game.ModeX01, nil)
+	annas, err := s.QuickMatch(ctx, anna, game.ModeX01, game.StandardDiscipline, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +101,7 @@ func TestQuickMatchWidens(t *testing.T) {
 		t.Errorf("ben's open games = %+v, want anna's not fitting", l)
 	}
 
-	bens, err := s.QuickMatch(ctx, ben, game.ModeX01, nil)
+	bens, err := s.QuickMatch(ctx, ben, game.ModeX01, game.StandardDiscipline, nil)
 	if err != nil || bens.Game.ID == annas.Game.ID || bens.Started {
 		t.Fatalf("ben's quick match: game %d started %v, %v; want one of his own, waiting", bens.Game.ID, bens.Started, err)
 	}

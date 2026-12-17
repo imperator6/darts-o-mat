@@ -267,7 +267,7 @@ func TestOpenLobbyForms(t *testing.T) {
 	for id := int64(1000); id < 1003; id++ { // anna: 3 games of X01 at 60, ben only 2
 		results = append(results,
 			stats.Result{GameID: id, PlayerID: anna.PlayerID, Mode: game.ModeX01, Darts: 15, Points: 300},
-			stats.Result{GameID: id + 10, PlayerID: anna.PlayerID, Mode: game.ModeAroundTheClock, Darts: 10, Hits: 5},
+			stats.Result{GameID: id + 10, PlayerID: anna.PlayerID, Mode: game.ModeSegmentTraining, Darts: 10, Hits: 5},
 			stats.Result{GameID: id + 20, PlayerID: anna.PlayerID, Mode: game.ModeCricket, Darts: 15, Marks: 10})
 		if id < 1002 {
 			results = append(results, stats.Result{GameID: id, PlayerID: ben.PlayerID, Mode: game.ModeX01, Darts: 15, Points: 300})
@@ -323,7 +323,7 @@ func TestOpenLobbyWaiting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	carlas, err := s.QuickMatch(ctx, carla, game.ModeX01, nil)
+	carlas, err := s.QuickMatch(ctx, carla, game.ModeX01, game.StandardDiscipline, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -341,7 +341,7 @@ func TestOpenLobbyWaiting(t *testing.T) {
 	if _, err := joinTournament(ctx, s, dora, bens.Tournament.ID, nil); !errors.Is(err, ErrNoSeat) {
 		t.Errorf("join a tournament nobody waits in: got %v, want ErrNoSeat", err)
 	}
-	doras, err := s.QuickMatch(ctx, dora, game.ModeX01, nil)
+	doras, err := s.QuickMatch(ctx, dora, game.ModeX01, game.StandardDiscipline, nil)
 	if err != nil || doras.Game.ID == carlas.Game.ID || doras.Started {
 		t.Errorf("dora's quick match: game %d started %v, %v; want one of her own, waiting", doras.Game.ID, doras.Started, err)
 	}

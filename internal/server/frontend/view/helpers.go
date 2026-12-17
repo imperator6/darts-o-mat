@@ -19,7 +19,6 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/board"
 	"github.com/sj14/darts-o-mat/internal/server/domain/bot"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
@@ -230,12 +229,13 @@ func modeName(t Texts, g game.Settings) string {
 		r := g.Rules.(*x01.Settings)
 		return fmt.Sprintf("%d %s", r.StartScore, outModeLabel(r.OutMode))
 	case game.ModeSegmentTraining:
-		if isShanghai(g.Rules) {
+		r := g.Rules.(*segmenttraining.Settings)
+		if r.Shanghai {
 			return t.Shanghai()
 		}
-		return t.SegmentTraining()
-	case game.ModeAroundTheClock:
-		r := g.Rules.(*aroundtheclock.Settings)
+		if !r.IsClock() {
+			return t.SegmentTraining()
+		}
 		label := t.AroundTheClock()
 		if r.Bull {
 			label += t.WithBull()
@@ -327,13 +327,8 @@ func multiplierButtons(r game.Rules, goal boardGoal) bool {
 	if goal.Number == dartboard.BullNumber || goal.Segment != dartboard.NoSegment {
 		return false
 	}
-	switch rules := r.(type) {
-	case *aroundtheclock.Settings:
-		return rules.MultiplierSkips
-	case *segmenttraining.Settings:
-		return rules.MultiplierSkips || rules.Shanghai
-	}
-	return false
+	rules, ok := r.(*segmenttraining.Settings)
+	return ok && (rules.MultiplierSkips || rules.Shanghai)
 }
 
 func gameURL(id int64, suffix string) string {
@@ -375,10 +370,6 @@ func playerLines(t Texts, v service.GameView, p progress) []playerLine {
 	case x01.State:
 		for _, ps := range st.Players {
 			lines = append(lines, playerLine{ps.PlayerID, ps.Sets, ps.SetLegs, strconv.FormatUint(ps.Remaining, 10), t.Remaining(), orDash(ps.Stats.Darts > 0, t.Decimal(ps.Stats.Average)), t.Average3(), ps.Left})
-		}
-	case aroundtheclock.State:
-		for _, ps := range st.Players {
-			lines = append(lines, playerLine{ps.PlayerID, ps.Sets, ps.SetLegs, targetLabel(t, ps.Target), t.Target(), orDash(ps.Stats.Darts > 0, t.Percent(ps.Stats.HitRate)), t.HitRate(), ps.Left})
 		}
 	case segmenttraining.State:
 		rules := v.Game.Rules.(*segmenttraining.Settings)
@@ -488,7 +479,7 @@ func sum(ns []int) int {
 }
 
 // dartClass marks a dart for coloring: "miss" for misses, "hit" for darts that hit the
-// target in around the clock or segment training, or scored a mark in cricket, empty otherwise.
+// target in segment training, or scored a mark in cricket, empty otherwise.
 func dartClass(v service.GameView, d throw.Dart) string {
 	switch {
 	case d.Segment == dartboard.Miss:
@@ -588,13 +579,13 @@ func hitTarget(v service.GameView, d throw.Dart) bool {
 	return hit
 }
 
-// targetState is the state of a mode in which every dart hits or misses: around the clock
-// and segment training (the player's target) and cricket (a mark that counted).
+// targetState is the state of a mode in which every dart hits or misses:
+// segment training (the player's target) and cricket (a mark that counted).
 type targetState interface {
 	Hit(dartID int64) (hit, ok bool)
 }
 
-// targetResult reports for around the clock and segment training whether a dart hit the player's target, and
+// targetResult reports for segment training whether a dart hit the player's target, and
 // for cricket whether it scored a mark; counted is false in other modes and for darts
 // outside the turns (bull-off).
 func targetResult(v service.GameView, d throw.Dart) (hit, counted bool) {
@@ -641,7 +632,7 @@ func soundKind(v service.GameView) string {
 		return "win"
 	case last.Segment == dartboard.Miss || counted && !hit:
 		return "miss"
-	case hit && (v.Game.Mode == game.ModeAroundTheClock || v.Game.Mode == game.ModeSegmentTraining): // in cricket a scoring dart keeps its own sound
+	case hit && v.Game.Mode == game.ModeSegmentTraining: // in cricket a scoring dart keeps its own sound
 		return "hit"
 	case last.Segment.IsBull():
 		return "bull"
@@ -1167,7 +1158,7 @@ func lobbyPlayers(ctx context.Context, l service.OpenLobby) string {
 		form := t.NewPlayer()
 		if f, ok := l.Forms[p.ID]; ok {
 			switch l.Settings.Mode {
-			case game.ModeAroundTheClock, game.ModeSegmentTraining:
+			case game.ModeSegmentTraining:
 				form = t.FormHitRate(t.Percent(f))
 			case game.ModeCricket:
 				form = t.FormMPR(t.Decimal(f))
@@ -1248,6 +1239,8 @@ func disciplineName(t Texts, mode game.Mode, d game.Discipline) string {
 	switch d {
 	case game.TrainingShanghai:
 		return t.Shanghai()
+	case game.TrainingClock:
+		return t.AroundTheClock()
 	case game.TrainingSequence:
 		return t.TrainingSequences()
 	case game.TrainingDoubles:
@@ -1293,12 +1286,12 @@ func showMode(selected, m game.Mode) bool {
 }
 
 // botStrength is about what a bot with the spread plays in the mode, the way the
-// statistics count it: the average in X01, the hit rate in around the clock and segment training,
+// statistics count it: the average in X01, the hit rate in segment training,
 // the MPR in cricket (bot.Strength).
 func botStrength(t Texts, mode game.Mode, spreadUM int) string {
 	strength := bot.Strength(mode, spreadUM)
 	switch mode {
-	case game.ModeAroundTheClock, game.ModeSegmentTraining:
+	case game.ModeSegmentTraining:
 		return t.BotHitRate(strength)
 	case game.ModeCricket:
 		return t.BotMPR(strength)

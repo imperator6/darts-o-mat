@@ -50,7 +50,6 @@ type database struct {
 	LoginFailures     ant.Table[loginFailure]
 	LastSettings      ant.Table[lastSettings]
 	X01               ant.Table[x01Row]
-	AroundTheClock    ant.Table[aroundTheClockRow]
 	Cricket           ant.Table[cricketRow]
 	FreeThrow         ant.Table[freeThrowRow]
 	SegmentTraining   ant.Table[segmentTrainingRow]
@@ -79,7 +78,6 @@ var (
 	loginFailureCols     = ant.Fields[loginFailure]()
 	lastSettingsCols     = ant.Fields[lastSettings]()
 	x01Cols              = ant.Fields[x01Row]()
-	aroundTheClockCols   = ant.Fields[aroundTheClockRow]()
 	cricketCols          = ant.Fields[cricketRow]()
 	freeThrowCols        = ant.Fields[freeThrowRow]()
 	segmentTrainingCols  = ant.Fields[segmentTrainingRow]()

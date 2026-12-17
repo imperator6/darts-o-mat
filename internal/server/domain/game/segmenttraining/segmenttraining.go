@@ -48,6 +48,11 @@ func ClockSettings() Settings {
 	return Settings{Any: true, Bull: true, Order: Ascending, Personal: true, AfterHits: 1, FinishSequence: true}
 }
 
+// IsClock includes both bull and skip options, but excludes custom ranges and extra fields.
+func (s Settings) IsClock() bool {
+	return s.FinishSequence && s.Start() == 1 && s.End() == 20 && s.Any && len(s.Segments()) == 1
+}
+
 func ShanghaiSettings() Settings {
 	return Settings{Shanghai: true}
 }

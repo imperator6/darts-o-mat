@@ -7,8 +7,8 @@ import (
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/account"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
 	"github.com/sj14/darts-o-mat/internal/server/domain/tournament"
 )
@@ -30,7 +30,7 @@ func TestNewSettings(t *testing.T) {
 		}
 		return got
 	}
-	for _, mode := range []game.Mode{game.ModeX01, game.ModeAroundTheClock, game.ModeCricket, game.ModeSegmentTraining} {
+	for _, mode := range []game.Mode{game.ModeX01, game.ModeCricket, game.ModeSegmentTraining} {
 		if got := settingsOf(anna, mode); !reflect.DeepEqual(got, DefaultSettings(mode)) {
 			t.Errorf("%s before the first game = %+v, want the defaults", mode, got)
 		}
@@ -44,20 +44,22 @@ func TestNewSettings(t *testing.T) {
 	if got := settingsOf(anna, game.ModeX01); !reflect.DeepEqual(got, played) {
 		t.Errorf("X01 after a game = %+v, want %+v", got, played)
 	}
-	if got := settingsOf(anna, game.ModeAroundTheClock); !reflect.DeepEqual(got, DefaultSettings(game.ModeAroundTheClock)) {
+	if got := settingsOf(anna, game.ModeSegmentTraining); !reflect.DeepEqual(got, DefaultSettings(game.ModeSegmentTraining)) {
 		t.Errorf("around the clock after an X01 game = %+v, want the defaults", got)
 	}
 	if got := settingsOf(ben, game.ModeX01); !reflect.DeepEqual(got, DefaultSettings(game.ModeX01)) {
 		t.Errorf("another account's X01 = %+v, want the defaults", got)
 	}
 
-	cup := game.Settings{Mode: game.ModeAroundTheClock, Legs: 2, Sets: 1, RoundLimit: game.MaxRoundLimit,
-		Rules: &aroundtheclock.Settings{MultiplierSkips: true}}
+	clock := segmenttraining.ClockSettings()
+	clock.MultiplierSkips = true
+	cup := game.Settings{Mode: game.ModeSegmentTraining, Legs: 2, Sets: 1, RoundLimit: game.MaxRoundLimit,
+		Rules: &clock}
 	tt := tournament.Tournament{Format: tournament.Knockout, Settings: cup}
 	if _, err := s.CreateTournament(ctx, anna, tt, guest.ID, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := settingsOf(anna, game.ModeAroundTheClock); !reflect.DeepEqual(got, cup) {
+	if got := settingsOf(anna, game.ModeSegmentTraining); !reflect.DeepEqual(got, cup) {
 		t.Errorf("around the clock after a tournament = %+v, want %+v", got, cup)
 	}
 
@@ -72,7 +74,7 @@ func TestNewSettings(t *testing.T) {
 	}
 
 	before := settingsOf(ben, game.ModeX01)
-	if _, err := s.QuickMatch(ctx, ben, game.ModeX01, nil); err != nil {
+	if _, err := s.QuickMatch(ctx, ben, game.ModeX01, game.StandardDiscipline, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := settingsOf(ben, game.ModeX01); !reflect.DeepEqual(got, before) {

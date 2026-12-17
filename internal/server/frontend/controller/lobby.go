@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/sj14/darts-o-mat/internal/server/auth"
@@ -62,7 +63,8 @@ func (c *Controller) quickMatch(w http.ResponseWriter, r *http.Request) {
 	boardID, err := boardFromForm(r)
 	var v service.GameView
 	if err == nil {
-		v, err = c.svc.QuickMatch(r.Context(), auth.Account(r.Context()), game.Mode(r.FormValue("mode")), boardID)
+		mode, discipline, _ := strings.Cut(r.FormValue("mode"), ":")
+		v, err = c.svc.QuickMatch(r.Context(), auth.Account(r.Context()), game.Mode(mode), game.Discipline(discipline), boardID)
 	}
 	if err != nil {
 		c.respondLobby(w, r, service.GameLobby(v.Game.ID), err, true) // the message on the page of the open games

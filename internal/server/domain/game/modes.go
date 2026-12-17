@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"reflect"
 
-	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
@@ -13,7 +12,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
 )
 
-// Rules are the settings of a game mode (x01.Settings, aroundtheclock.Settings,
+// Rules are the settings of a game mode (x01.Settings, segmenttraining.Settings,
 // cricket.Settings, ...), the part of Settings that differs from mode to mode.
 // Settings.Rules holds a pointer to the mode's own type.
 type Rules interface {
@@ -51,15 +50,6 @@ var modes = map[Mode]mode{
 			return x01.Aim(*r.(*x01.Settings), st.(x01.State), playerID)
 		},
 	},
-	ModeAroundTheClock: {
-		rules: func() Rules { return &aroundtheclock.Settings{} },
-		play: func(r Rules, playerIDs []int64, log turn.Log) (State, error) {
-			return aroundtheclock.PlayLog(*r.(*aroundtheclock.Settings), playerIDs, log)
-		},
-		aim: func(r Rules, st State, playerID int64) throw.Dart {
-			return aroundtheclock.Aim(*r.(*aroundtheclock.Settings), st.(aroundtheclock.State), playerID)
-		},
-	},
 	ModeCricket: {
 		rules: func() Rules { return &cricket.Settings{} },
 		play: func(r Rules, playerIDs []int64, log turn.Log) (State, error) {
@@ -91,9 +81,12 @@ var modes = map[Mode]mode{
 		aim: func(r Rules, st State, playerID int64) throw.Dart {
 			return segmenttraining.Aim(*r.(*segmenttraining.Settings), st.(segmenttraining.State), playerID)
 		},
-		disciplines: []Discipline{TrainingSequence, TrainingDoubles, TrainingTriples, TrainingShanghai},
+		disciplines: []Discipline{TrainingClock, TrainingSequence, TrainingDoubles, TrainingTriples, TrainingShanghai},
 		discipline: func(r Rules) Discipline {
 			s := r.(*segmenttraining.Settings)
+			if s.IsClock() {
+				return TrainingClock
+			}
 			if s.Shanghai {
 				return TrainingShanghai
 			}

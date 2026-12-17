@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/targets"
@@ -48,7 +47,7 @@ type X01 struct {
 	HighestCheckout uint64    `json:"highest_checkout"`
 }
 
-// TargetStats counts exact hits in segment training and numbers hit in around the clock.
+// TargetStats counts hits on the requested targets across training games.
 type TargetStats struct {
 	Record
 	Darts   int     `json:"darts"`
@@ -63,16 +62,12 @@ type Cricket struct {
 	MPR   float64 `json:"mpr"`   // marks per round of three darts
 }
 
-type AroundTheClock = TargetStats
-type SegmentTraining = TargetStats
-
 // Summary of a player over all finished games.
 type Summary struct {
 	Player          player.Player      `json:"player"`
 	X01             X01                `json:"x01"`
-	AroundTheClock  AroundTheClock     `json:"around_the_clock"`
 	Cricket         Cricket            `json:"cricket"`
-	SegmentTraining SegmentTraining    `json:"segment_training"`
+	SegmentTraining TargetStats        `json:"segment_training"`
 	TargetAttempts  targets.KindCounts `json:"target_attempts,omitempty"`
 	// Heat is where the player's darts hit the board; empty without camera darts.
 	Heat Heat `json:"heat"`
@@ -147,19 +142,15 @@ type Filter struct {
 	Opponents  Opponents
 }
 
-// TargetTraining is a statistics view of both target modes, not a playable mode.
+// TargetTraining is a statistics view of all training disciplines, not a playable mode.
 const TargetTraining game.Mode = "target_training"
 
-func IsTargetMode(mode game.Mode) bool {
-	return mode == game.ModeAroundTheClock || mode == game.ModeSegmentTraining
-}
-
 func (f Filter) ShowsTargetTraining() bool {
-	return f.Mode == TargetTraining || IsTargetMode(f.Mode)
+	return f.Mode == TargetTraining || f.Mode == game.ModeSegmentTraining
 }
 
 func (f Filter) CountsTargetAttempts(r Result) bool {
-	return IsTargetMode(r.Mode) && r.Bots == (f.Opponents == AgainstBots) &&
+	return r.Mode == game.ModeSegmentTraining && r.Bots == (f.Opponents == AgainstBots) &&
 		(f.Mode == TargetTraining || (f.Mode == r.Mode && f.Discipline == r.Discipline))
 }
 
@@ -241,12 +232,13 @@ func resultOf(state game.State, playerID int64) (Result, bool) {
 		r.Darts, r.Points = p.Stats.Darts, p.Stats.Points
 		r.HighestTurn, r.Checkout = p.Stats.HighestTurn, p.Stats.Checkout
 		r.setTurns(p.Stats.Turns)
-	case aroundtheclock.State:
-		p, _ := st.Player(playerID)
-		r.setTargetStats(game.ModeAroundTheClock, p.Stats)
 	case segmenttraining.State:
 		p, _ := st.Player(playerID)
-		r.setTargetStats(game.ModeSegmentTraining, p.Stats)
+		r.Mode = game.ModeSegmentTraining
+		r.Darts, r.Hits = p.Stats.Darts, p.Stats.Hits
+		if counts := p.Stats.CountsByKind(); counts != nil {
+			r.TargetAttempts = &counts
+		}
 	case cricket.State:
 		p, _ := st.Player(playerID)
 		r.Mode = game.ModeCricket
@@ -255,14 +247,6 @@ func resultOf(state game.State, playerID int64) (Result, bool) {
 		return Result{}, false
 	}
 	return r, true
-}
-
-func (r *Result) setTargetStats(mode game.Mode, s targets.Stats) {
-	r.Mode = mode
-	r.Darts, r.Hits = s.Darts, s.Hits
-	if counts := s.CountsByKind(); counts != nil {
-		r.TargetAttempts = &counts
-	}
 }
 
 func (s *Summary) AddTargetAttempts(r Result) {
@@ -289,9 +273,6 @@ func (s *Summary) AddResult(r Result) {
 	case game.ModeX01:
 		s.X01.Record.add(r)
 		s.X01.add(r)
-	case game.ModeAroundTheClock:
-		s.AroundTheClock.Record.add(r)
-		s.AroundTheClock.add(r)
 	case game.ModeCricket:
 		s.Cricket.Record.add(r)
 		s.Cricket.add(r)
@@ -354,7 +335,7 @@ const (
 )
 
 // Form is how well a player plays a mode lately, to find opponents of about the same
-// strength: the three-dart average in X01, the share of hits in around the clock and segment training, the
+// strength: the three-dart average in X01, the share of hits in segment training, the
 // marks per round in cricket. All hardly depend on the game's settings (start score,
 // check-out, bull, multiplier skips, variant), unlike e.g. the darts to finish. results
 // are the player's of the mode, the most recent FormGames of them; ok is false with fewer
@@ -370,8 +351,6 @@ func Form(mode game.Mode, results []Result) (form float64, ok bool) {
 	switch mode {
 	case game.ModeX01:
 		return s.X01.Average, true
-	case game.ModeAroundTheClock:
-		return s.AroundTheClock.HitRate, true
 	case game.ModeCricket:
 		return s.Cricket.MPR, true
 	case game.ModeSegmentTraining:
@@ -389,10 +368,10 @@ const (
 
 // FormStep is how much two forms of the mode may differ at first, and how much more with
 // every FormWiden of waiting: 5 points of the X01 average, 5 percentage points of the
-// hit rate in around the clock and segment training, 0.3 marks per round in cricket.
+// hit rate in segment training, 0.3 marks per round in cricket.
 func FormStep(mode game.Mode) float64 {
 	switch mode {
-	case game.ModeAroundTheClock, game.ModeSegmentTraining:
+	case game.ModeSegmentTraining:
 		return 0.05
 	case game.ModeCricket:
 		return 0.3
@@ -426,8 +405,6 @@ type TournamentResult struct {
 // record is the part of the summary every mode counts in: X01 for any other mode.
 func (s *Summary) record(mode game.Mode) *Record {
 	switch mode {
-	case game.ModeAroundTheClock:
-		return &s.AroundTheClock.Record
 	case game.ModeCricket:
 		return &s.Cricket.Record
 	case game.ModeSegmentTraining:

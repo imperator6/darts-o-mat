@@ -8,7 +8,6 @@ import (
 
 	"github.com/sj14/darts-o-mat/internal/server/auth"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/freethrow"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
@@ -28,10 +27,6 @@ func (c *Controller) renderHome(w http.ResponseWriter, r *http.Request, status i
 	preset := ""
 	if r.Method == http.MethodGet && mode == game.ModeSegmentTraining {
 		preset = r.URL.Query().Get("preset")
-	}
-	if mode == game.ModeAroundTheClock {
-		mode = game.ModeSegmentTraining
-		preset = "around-the-clock"
 	}
 	if game.NewRules(mode) == nil {
 		mode = ""
@@ -274,11 +269,6 @@ func gameFromForm(r *http.Request) (game.Game, error) {
 			return g, fmt.Errorf("%w: %w", service.ErrInvalid, err)
 		}
 		g.Rules = &x01.Settings{StartScore: score, OutMode: out}
-	case game.ModeAroundTheClock:
-		g.Rules = &aroundtheclock.Settings{
-			Bull:            r.FormValue("bull") != "",
-			MultiplierSkips: r.FormValue("multiplier_skips") != "",
-		}
 	case game.ModeCricket:
 		var variant cricket.Variant
 		if err := variant.UnmarshalText([]byte(r.FormValue("variant"))); err != nil {

@@ -356,7 +356,7 @@ templ newGame(m HomeModel) {
 			<h2 class="font-display text-4xl font-extrabold uppercase tracking-wide text-board-cream">{ T(ctx).NewGame() }</h2>
 			<div class="grid gap-3 sm:grid-cols-2">
 				@modeTile(game.ModeX01, m.Mode, "X01", T(ctx).X01Description(), "501")
-				@modeTile(game.ModeSegmentTraining, m.Mode, T(ctx).SegmentTraining(), T(ctx).SegmentTrainingDescription(), "T20")
+				@modeTile(game.ModeSegmentTraining, m.Mode, T(ctx).TargetTraining(), T(ctx).SegmentTrainingDescription(), "T20")
 				@modeTile(game.ModeCricket, m.Mode, T(ctx).Cricket(), T(ctx).CricketDescription(), T(ctx).CricketFifteenToTwenty())
 				@modeTile(game.ModeFreeThrow, m.Mode, T(ctx).FreeThrow(), T(ctx).FreeThrowDescription(), "∞")
 			</div>

@@ -7,7 +7,6 @@ import (
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
@@ -15,13 +14,14 @@ import (
 )
 
 func BenchmarkTargetGames(b *testing.B) {
+	clock := segmenttraining.ClockSettings()
 	settings := []game.Settings{
-		{Mode: game.ModeAroundTheClock, Rules: &aroundtheclock.Settings{Bull: true}},
+		{Mode: game.ModeSegmentTraining, Rules: &clock},
 		{Mode: game.ModeSegmentTraining, Rules: &segmenttraining.Settings{Any: true, Hits: 20, Order: segmenttraining.Ascending}},
 	}
 	for _, s := range settings {
 		for _, rounds := range []int{2, 100} {
-			b.Run(fmt.Sprintf("%s/%d-rounds", s.Mode, rounds), func(b *testing.B) {
+			b.Run(fmt.Sprintf("%s/%d-rounds", game.DisciplineOf(s.Mode, s.Rules), rounds), func(b *testing.B) {
 				g := game.Game{ID: 1, Settings: s.WithDefaults(), Participants: []game.Participant{{PlayerID: 1}, {PlayerID: 2}}}
 				g.Legs = 2 // The second leg is still available at the round limit.
 				var darts []throw.Dart
