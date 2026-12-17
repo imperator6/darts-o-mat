@@ -76,7 +76,7 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 		Goal: len(fields), Score: targets.Steps, Target: sequence.Selector(log.GameID),
 	}
 	if s.MultiplierSkips {
-		rules.Advance = advanceByMultiplier
+		rules.Advance = targets.MultiplierAdvance(len(fields), s.Bull)
 	}
 	result, err := rules.PlayLog(playerIDs, log)
 	if err != nil {
@@ -90,14 +90,6 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 		st.Turns[i] = Turn{HitVisit: v.HitVisit, From: v.From.Number, Target: v.Target.Number}
 	}
 	return st, nil
-}
-
-// Skipping past 20 still leaves the optional bull to be hit separately.
-func advanceByMultiplier(progress int, segment dartboard.Segment) int {
-	if progress == lastNumber {
-		return progress + 1
-	}
-	return min(lastNumber, progress+segment.Multiplier())
 }
 
 func (s State) PlayerCount() int { return len(s.Players) }

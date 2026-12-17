@@ -352,11 +352,9 @@ type Texts interface {
 	Board() string
 	NoBoard() string
 	X01Description() string
-	AroundTheClockDescription() string
 	SegmentTraining() string
 	SegmentTrainingDescription() string
 	TrainingPresets() string
-	TrainingClockPreset(string) string
 	TrainingDoublesOnly() string
 	TrainingTriplesOnly() string
 	AnyField() string
@@ -378,6 +376,11 @@ type Texts interface {
 	TrainingShared() string
 	TrainingChange() string
 	TrainingAll() string
+	TrainingWinCondition() string
+	TrainingFinishSequence() string
+	TrainingSequenceRequirements() string
+	TrainingBullFinish() string
+	TrainingProgress() string
 	TrainingGoalCount(int) string
 	TrainingGoalScoring() string
 	TrainingGoalLimit(int) string
@@ -402,8 +405,6 @@ type Texts interface {
 	DoubleOrTriple() string
 	StartMode(mode string) string
 	Rules() string
-	BullAtTheEnd() string
-	SkipsRule() string
 	ChooseMode() string
 
 	// Boards.

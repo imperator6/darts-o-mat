@@ -499,9 +499,6 @@ func (textsDE) NoFriendsAfter() string  { return " andere Accounts hinzu, um sie
 func (textsDE) ManageFriends() string   { return "Verwalten" }
 func (textsDE) NoBoard() string         { return "ohne" }
 func (textsDE) X01Description() string  { return "Von 301, 501 oder 701 auf genau 0 runterspielen." }
-func (textsDE) AroundTheClockDescription() string {
-	return "Die Zahlen 1 bis 20 der Reihe nach treffen."
-}
 func (textsDE) CricketDescription() string {
 	return "Schließe die 15 bis 20 (oder 10 bis 20) und das Bull mit je drei Marks und punkte dann auf alles, was deine Gegner noch nicht geschlossen haben."
 }
@@ -523,8 +520,6 @@ func (textsDE) AnyDart() string              { return "beliebigem Dart" }
 func (textsDE) DoubleOrTriple() string       { return "Doppel oder Triple" }
 func (textsDE) StartMode(mode string) string { return mode + " starten" }
 func (textsDE) Rules() string                { return "Regeln" }
-func (textsDE) BullAtTheEnd() string         { return "Zum Schluss das Bull treffen" }
-func (textsDE) SkipsRule() string            { return "Doppel springt 2 Felder, Triple 3 Felder weiter" }
 func (textsDE) ChooseMode() string           { return "Wähle zuerst einen Spielmodus." }
 
 func (textsDE) BoardsHint() string {
@@ -774,10 +769,9 @@ func (textsDE) ErrMatchNotStartable() string {
 
 func (textsDE) SegmentTraining() string { return "Segmenttraining" }
 
-func (textsDE) TrainingPresets() string                 { return "Trainingsvorlagen" }
-func (textsDE) TrainingClockPreset(field string) string { return "Rund um die Uhr: " + field }
-func (textsDE) TrainingDoublesOnly() string             { return "Nur Doppel" }
-func (textsDE) TrainingTriplesOnly() string             { return "Nur Triple" }
+func (textsDE) TrainingPresets() string     { return "Trainingsvorlagen" }
+func (textsDE) TrainingDoublesOnly() string { return "Nur Doppel" }
+func (textsDE) TrainingTriplesOnly() string { return "Nur Triple" }
 
 func (textsDE) SegmentTrainingDescription() string {
 	return "Standardmäßig wird pro Runde ein gemeinsames Ziel ausgelost. Bei „Single“ zählen beide Einzelfelder, bei „Beliebig“ auch Double und Triple der ausgelosten Zahl. Ziele und Spielende kannst du unten anpassen."
@@ -819,12 +813,22 @@ func (textsDE) TrainingChange() string {
 
 func (textsDE) TrainingAll() string { return "Zum Sieg jedes Ziel mindestens einmal treffen" }
 
+func (textsDE) TrainingWinCondition() string   { return "So gewinnst du das Leg" }
+func (textsDE) TrainingFinishSequence() string { return "Ende der Reihenfolge erreichen" }
+func (textsDE) TrainingSequenceRequirements() string {
+	return "Für das Ende der Reihenfolge brauchst du aufsteigende, eigene Ziele für jeden Spieler und einen Schritt pro Zielwechsel."
+}
+func (textsDE) TrainingBullFinish() string {
+	return "Das Bull kommt zuletzt und kann nicht übersprungen werden."
+}
+func (textsDE) TrainingProgress() string { return "Fortschritt" }
+
 func (textsDE) TrainingSkips() string {
 	return "Mit der Sprungregel zählt ein Double oder Triple auf dem Ziel 2 oder 3 Schritte und einen Treffer."
 }
 
 func (textsDE) TrainingSkipsUnavailable() string {
-	return "Die Sprungregel gilt nur beim Spiel auf eine Trefferzahl mit mindestens einem Schritt pro Zielwechsel."
+	return "Die Sprungregel gilt nur beim Spiel auf eine Trefferzahl mit mindestens einem Schritt pro Zielwechsel oder beim Spiel bis zum Ende der Reihenfolge."
 }
 
 func (textsDE) TrainingAfterSteps(n int) string {

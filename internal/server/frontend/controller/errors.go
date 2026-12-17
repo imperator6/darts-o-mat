@@ -34,6 +34,9 @@ func errorText(t view.Texts, err error) (string, bool) {
 	if errors.Is(err, segmenttraining.ErrNoTarget) {
 		return t.ErrTrainingTarget(), true
 	}
+	if errors.Is(err, segmenttraining.ErrFinishSequence) {
+		return t.TrainingSequenceRequirements(), true
+	}
 	if errors.Is(err, page.ErrTooLong) {
 		return t.ErrPageTooLong(page.MaxLen), true
 	}

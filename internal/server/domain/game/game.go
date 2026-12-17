@@ -61,8 +61,9 @@ const StandardDiscipline Discipline = ""
 const CricketFromTen Discipline = "10-20"
 
 const (
-	TrainingDoubles Discipline = "doubles"
-	TrainingTriples Discipline = "triples"
+	TrainingDoubles  Discipline = "doubles"
+	TrainingTriples  Discipline = "triples"
+	TrainingSequence Discipline = "sequence"
 )
 
 // Settings are how a game is played: the mode with its settings, legs, sets, bulling

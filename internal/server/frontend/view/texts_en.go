@@ -520,9 +520,6 @@ func (textsEN) ManageFriends() string   { return "Manage" }
 func (textsEN) Board() string           { return "Board" }
 func (textsEN) NoBoard() string         { return "none" }
 func (textsEN) X01Description() string  { return "Play down from 301, 501 or 701 to exactly 0." }
-func (textsEN) AroundTheClockDescription() string {
-	return "Hit the numbers 1 to 20 in order."
-}
 func (textsEN) CricketDescription() string {
 	return "Close 15 to 20 (or 10 to 20) and the bull with three marks each, then score on what your opponents haven't closed."
 }
@@ -545,8 +542,6 @@ func (textsEN) AnyDart() string              { return "any dart" }
 func (textsEN) DoubleOrTriple() string       { return "double or triple" }
 func (textsEN) StartMode(mode string) string { return "Start " + mode }
 func (textsEN) Rules() string                { return "Rules" }
-func (textsEN) BullAtTheEnd() string         { return "Hit the bull at the end" }
-func (textsEN) SkipsRule() string            { return "A double moves 2 fields on, a triple 3" }
 func (textsEN) ChooseMode() string           { return "Choose a game mode first." }
 
 func (textsEN) BoardsHint() string {
@@ -799,10 +794,9 @@ func (textsEN) ErrMatchNotStartable() string { return "This game can't be starte
 
 func (textsEN) SegmentTraining() string { return "Segment training" }
 
-func (textsEN) TrainingPresets() string                 { return "Training presets" }
-func (textsEN) TrainingClockPreset(field string) string { return "Around the Clock: " + field }
-func (textsEN) TrainingDoublesOnly() string             { return "Doubles only" }
-func (textsEN) TrainingTriplesOnly() string             { return "Triples only" }
+func (textsEN) TrainingPresets() string     { return "Training presets" }
+func (textsEN) TrainingDoublesOnly() string { return "Doubles only" }
+func (textsEN) TrainingTriplesOnly() string { return "Triples only" }
 
 func (textsEN) SegmentTrainingDescription() string {
 	return "By default, everyone gets the same random target each round. Single counts either single field. Any field counts singles, doubles and triples of the chosen number. Customize the targets and how to win below."
@@ -844,12 +838,20 @@ func (textsEN) TrainingChange() string {
 
 func (textsEN) TrainingAll() string { return "Win by hitting every target at least once" }
 
+func (textsEN) TrainingWinCondition() string   { return "How to win a leg" }
+func (textsEN) TrainingFinishSequence() string { return "Reach the end of the sequence" }
+func (textsEN) TrainingSequenceRequirements() string {
+	return "Reaching the end of the sequence requires ascending order, separate targets for each player, and one step per target change."
+}
+func (textsEN) TrainingBullFinish() string { return "The bull is last and cannot be skipped." }
+func (textsEN) TrainingProgress() string   { return "Progress" }
+
 func (textsEN) TrainingSkips() string {
 	return "With skips enabled, a double or triple on the target moves 2 or 3 steps and scores one hit."
 }
 
 func (textsEN) TrainingSkipsUnavailable() string {
-	return "Skips only apply when you play to a hit count and set at least one step per target change."
+	return "Skips only apply when you play to a hit count with at least one step per change, or play to the end of the sequence."
 }
 
 func (textsEN) TrainingAfterSteps(n int) string {

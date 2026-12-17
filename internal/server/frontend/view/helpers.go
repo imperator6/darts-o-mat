@@ -164,7 +164,10 @@ func trainingDetails(t Texts, rules *segmenttraining.Settings) string {
 		fields = append(fields, t.Bull())
 	}
 	goal := fmt.Sprintf("%d %s", rules.Hits, t.Hits())
-	if rules.AllTargets {
+	switch {
+	case rules.FinishSequence:
+		goal = t.TrainingFinishSequence()
+	case rules.AllTargets:
 		goal = t.TrainingAll()
 	}
 	parts := []string{goal, strings.Join(fields, ", ")}
@@ -368,7 +371,10 @@ func playerLines(t Texts, v service.GameView, p progress) []playerLine {
 		rules := v.Game.Rules.(*segmenttraining.Settings)
 		goal := rules.Goal()
 		scoreLabel := t.Hits()
-		if rules.AllTargets {
+		switch {
+		case rules.FinishSequence:
+			scoreLabel = t.TrainingProgress()
+		case rules.AllTargets:
 			scoreLabel = t.TrainingCleared()
 		}
 		for _, ps := range st.Players {
@@ -1209,6 +1215,8 @@ func disciplineName(t Texts, mode game.Mode, d game.Discipline) string {
 		return cricketNumbersName(t, d == game.CricketFromTen)
 	}
 	switch d {
+	case game.TrainingSequence:
+		return t.TrainingFinishSequence()
 	case game.TrainingDoubles:
 		return t.TrainingDoublesOnly()
 	case game.TrainingTriples:

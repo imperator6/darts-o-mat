@@ -72,34 +72,30 @@ func TestCustomTrainingFromForm(t *testing.T) {
 	}
 }
 
-func TestTrainingClockPresets(t *testing.T) {
+func TestTrainingClockPreset(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		language, label string
-		discipline      game.Discipline
-		field           string
+		language, path, goal string
 	}{
-		{"en", "Around the Clock: Doubles only", game.TrainingDoubles, "double"},
-		{"de", "Rund um die Uhr: Nur Triple", game.TrainingTriples, "triple"},
+		{"en", "/?mode=segment_training&preset=around-the-clock", "Reach the end of the sequence"},
+		{"de", "/?mode=around_the_clock", "Ende der Reihenfolge erreichen"},
 	} {
-		t.Run(tc.field, func(t *testing.T) {
+		t.Run(tc.language, func(t *testing.T) {
 			t.Parallel()
 			site := newBotSite(t)
 			ctx := t.Context()
 			if _, err := site.svc.SetLanguage(ctx, site.acc, tc.language); err != nil {
 				t.Fatal(err)
 			}
-			clock := site.do(http.MethodGet, "/?mode=around_the_clock", nil)
-			if clock.Code != http.StatusOK || !strings.Contains(clock.Body.String(), tc.label) {
-				t.Fatalf("Around the Clock: %d, missing %q", clock.Code, tc.label)
-			}
-			preset := site.do(http.MethodGet, "/?mode=segment_training&preset="+string(tc.discipline), nil)
+			preset := site.do(http.MethodGet, tc.path, nil)
 			for _, input := range []string{
-				`name="` + tc.field + `" value="on" checked`,
+				tc.goal,
+				`name="any" value="on" checked`,
+				`name="bull" value="on" checked`,
 				`name="order" value="ascending" checked`,
 				`name="personal" value="on" checked`,
 				`name="after_hits" min="0" max="100" required value="1"`,
-				`name="hits" value="all" checked`,
+				`name="hits" value="sequence" checked`,
 			} {
 				if preset.Code != http.StatusOK || !strings.Contains(preset.Body.String(), input) {
 					t.Errorf("preset: %d, missing %s", preset.Code, input)
@@ -107,7 +103,7 @@ func TestTrainingClockPresets(t *testing.T) {
 			}
 			form := url.Values{
 				"mode": {"segment_training"}, "order": {"ascending"}, "after_hits": {"1"},
-				"personal": {"on"}, "hits": {"all"}, tc.field: {"on"},
+				"personal": {"on"}, "hits": {"sequence"}, "any": {"on"}, "bull": {"on"}, "multiplier_skips": {"on"},
 				"leave_game": {strconv.FormatInt(site.gameID, 10)},
 			}
 			created := site.do(http.MethodPost, "/games", form)
@@ -115,8 +111,13 @@ func TestTrainingClockPresets(t *testing.T) {
 				t.Fatalf("create training: %d", created.Code)
 			}
 			games, err := site.svc.ListGames(ctx, site.acc, 1)
-			if err != nil || len(games) != 1 || games[0].Game.Discipline != tc.discipline {
-				t.Fatalf("created games: %+v, %v; want one in discipline %q", games, err, tc.discipline)
+			if err != nil || len(games) != 1 || games[0].Game.Discipline != game.TrainingSequence {
+				t.Fatalf("created games: %+v, %v; want one in the sequence discipline", games, err)
+			}
+			want := segmenttraining.ClockSettings()
+			want.MultiplierSkips = true
+			if got := *games[0].Game.Rules.(*segmenttraining.Settings); got != want {
+				t.Errorf("rules = %+v, want %+v", got, want)
 			}
 		})
 	}

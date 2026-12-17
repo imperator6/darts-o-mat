@@ -6,7 +6,6 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/account"
 	"github.com/sj14/darts-o-mat/internal/server/domain/board"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
-	"github.com/sj14/darts-o-mat/internal/server/domain/game/aroundtheclock"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/cricket"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/x01"
@@ -357,20 +356,10 @@ templ newGame(m HomeModel) {
 			<h2 class="font-display text-4xl font-extrabold uppercase tracking-wide text-board-cream">{ T(ctx).NewGame() }</h2>
 			<div class="grid gap-3 sm:grid-cols-2">
 				@modeTile(game.ModeX01, m.Mode, "X01", T(ctx).X01Description(), "501")
-				@modeTile(game.ModeAroundTheClock, m.Mode, T(ctx).AroundTheClock(), T(ctx).AroundTheClockDescription(), "1→20")
 				@modeTile(game.ModeSegmentTraining, m.Mode, T(ctx).SegmentTraining(), T(ctx).SegmentTrainingDescription(), "T20")
 				@modeTile(game.ModeCricket, m.Mode, T(ctx).Cricket(), T(ctx).CricketDescription(), T(ctx).CricketFifteenToTwenty())
 				@modeTile(game.ModeFreeThrow, m.Mode, T(ctx).FreeThrow(), T(ctx).FreeThrowDescription(), "∞")
 			</div>
-			if m.Mode == game.ModeAroundTheClock || m.Mode == game.ModeSegmentTraining {
-				@fieldset(T(ctx).TrainingPresets()) {
-					<div class="flex flex-wrap gap-2">
-						for _, d := range []game.Discipline{game.TrainingDoubles, game.TrainingTriples} {
-							@trainingPresetLink(d)
-						}
-					</div>
-				}
-			}
 			switch m.Mode {
 				case game.ModeX01:
 					<form method="post" action="/games" class="flex flex-col gap-5">
@@ -394,23 +383,10 @@ templ newGame(m HomeModel) {
 						</div>
 						@commonOptions(m, "X01")
 					</form>
-				case game.ModeAroundTheClock:
-					<form method="post" action="/games" class="flex flex-col gap-5">
-						<input type="hidden" name="mode" value="around_the_clock"/>
-						{{ rules := rulesOf[aroundtheclock.Settings](m.Settings) }}
-						@fieldset(T(ctx).Rules()) {
-							<div class="flex flex-col gap-1">
-								@checkbox("atc-bull", "bull", "on", rules.Bull) {
-									{ T(ctx).BullAtTheEnd() }
-								}
-								@checkbox("atc-skips", "multiplier_skips", "on", rules.MultiplierSkips) {
-									{ T(ctx).SkipsRule() }
-								}
-							</div>
-						}
-						@commonOptions(m, T(ctx).AroundTheClock())
-					</form>
 				case game.ModeSegmentTraining:
+					@fieldset(T(ctx).TrainingPresets()) {
+						@clockPresetLink()
+					}
 					<form method="post" action="/games" class="flex flex-col gap-5">
 						<input type="hidden" name="mode" value="segment_training"/>
 						{{ rules := rulesOf[segmenttraining.Settings](m.Settings) }}
@@ -439,13 +415,15 @@ templ newGame(m HomeModel) {
 								}
 							</div>
 						}
-						@fieldset(T(ctx).HitsToWin()) {
+						@fieldset(T(ctx).TrainingWinCondition()) {
 							<div class="flex flex-wrap gap-2">
 								for _, option := range hitOptions {
-									@choice("hits", option.Value, option.Label, !rules.AllTargets && option.Value == strconv.Itoa(rules.Hits))
+									@choice("hits", option.Value, option.Label, rules.HasHitGoal() && option.Value == strconv.Itoa(rules.Hits))
 								}
 								@choice("hits", "all", T(ctx).TrainingAll(), rules.AllTargets)
+								@choice("hits", "sequence", T(ctx).TrainingFinishSequence(), rules.FinishSequence)
 							</div>
+							<p class={ hintClass }>{ T(ctx).TrainingSequenceRequirements() }</p>
 						}
 						@trainingOptions(rules)
 						<div
@@ -515,8 +493,8 @@ templ modeTile(mode, selected game.Mode, title, description, symbol string) {
 	</a>
 }
 
-templ trainingPresetLink(d game.Discipline) {
-	{{ url := "/?mode=" + string(game.ModeSegmentTraining) + "&preset=" + string(d) }}
+templ clockPresetLink() {
+	{{ url := "/?mode=segment_training&preset=around-the-clock" }}
 	<a
 		href={ templ.URL(url) }
 		hx-get={ url }
@@ -525,7 +503,7 @@ templ trainingPresetLink(d game.Discipline) {
 		hx-swap="outerHTML"
 		hx-push-url="true"
 		class={ btnSecondary, btnSmall }
-	>{ T(ctx).TrainingClockPreset(disciplineName(T(ctx), game.ModeSegmentTraining, d)) }</a>
+	>{ T(ctx).AroundTheClock() }</a>
 }
 
 // NewBoardToken is shown once, right after it was created.
@@ -651,7 +629,9 @@ templ trainingSkipsHint(r segmenttraining.Settings) {
 
 // TrainingGoal previews the goal using the same rules as the replay.
 templ TrainingGoal(r segmenttraining.Settings, roundLimit int) {
-	if r.AllTargets && r.Validate() == nil {
+	if r.FinishSequence && r.Bull && r.Validate() == nil {
+		<p class={ hintClass }>{ T(ctx).TrainingBullFinish() }</p>
+	} else if r.AllTargets && r.Validate() == nil {
 		{{ count := r.Goal() }}
 		<p class="font-semibold">{ T(ctx).TrainingGoalCount(count) }</p>
 		<p class="text-sm text-white/70">{ T(ctx).TrainingGoalScoring() }</p>

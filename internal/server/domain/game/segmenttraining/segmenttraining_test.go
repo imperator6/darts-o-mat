@@ -24,6 +24,10 @@ func TestSettingsValidate(t *testing.T) {
 		"negative change":       {Any: true, Hits: 10, AfterHits: -1},
 		"round skips":           {Any: true, Hits: 10, MultiplierSkips: true},
 		"skip required targets": {Any: true, AllTargets: true, MultiplierSkips: true, AfterHits: 1},
+		"shared sequence":       {Any: true, FinishSequence: true, Order: Ascending, AfterHits: 1},
+		"descending sequence":   {Any: true, FinishSequence: true, Order: Descending, Personal: true, AfterHits: 1},
+		"sequence each round":   {Any: true, FinishSequence: true, Order: Ascending, Personal: true},
+		"two sequence goals":    {Any: true, FinishSequence: true, AllTargets: true, Order: Ascending, Personal: true, AfterHits: 1},
 		"no hits":               {Outer: true},
 		"too many":              {Double: true, Hits: 101},
 	} {
@@ -515,6 +519,48 @@ func TestTrainingSkipsAndBull(t *testing.T) {
 	log.Entries = append(log.Entries, d)
 	if !replay(t, s, log).GameOver {
 		t.Error("bull did not end the game")
+	}
+}
+
+func TestFinishSequence(t *testing.T) {
+	t.Parallel()
+	s := ClockSettings()
+	s.First, s.MultiplierSkips = 19, true
+	players := []int64{1, 2}
+	log := turn.Log{PlayerIDs: players}
+	log.Entries = []throw.Dart{{ID: 1, PlayerID: 1, Number: 19, Segment: dartboard.Triple}}
+	st := replay(t, s, log)
+	p := st.Players[0]
+	if st.GameOver || p.Target.Number != dartboard.BullNumber || p.Hits != 2 || p.Stats.Hits != 1 || st.Players[1].Target.Number != 19 {
+		t.Fatalf("triple on 19 must leave the bull for player 1 and player 2 on 19: %+v", st.Players)
+	}
+	log.Entries = append(log.Entries, throw.Dart{ID: 2, PlayerID: 1, Number: dartboard.BullNumber, Segment: dartboard.Bullseye})
+	st = replay(t, s, log)
+	p = st.Players[0]
+	if st.WinnerID == nil || *st.WinnerID != 1 || p.Hits != s.Goal() || p.Target.Number != 0 || p.Stats.Hits != 2 {
+		t.Fatalf("bullseye must finish the sequence in one step: %+v", st)
+	}
+
+	s.Bull = false
+	log.Entries = log.Entries[:1]
+	st = replay(t, s, log)
+	if !st.GameOver || st.Players[0].Hits != s.Goal() || st.Players[0].Stats.Hits != 1 {
+		t.Fatalf("without bull, a jump past the end must finish at the goal: %+v", st)
+	}
+
+	s.First = 1
+	log.RoundLimit = 1
+	log.Entries = []throw.Dart{
+		{ID: 1, PlayerID: 1, Number: 1, Segment: dartboard.Triple},
+		{ID: 2, PlayerID: 1, Segment: dartboard.Miss},
+		{ID: 3, PlayerID: 1, Segment: dartboard.Miss},
+		{ID: 4, PlayerID: 2, Number: 1, Segment: dartboard.Single},
+		{ID: 5, PlayerID: 2, Number: 2, Segment: dartboard.Single},
+		{ID: 6, PlayerID: 2, Segment: dartboard.Miss},
+	}
+	st = replay(t, s, log)
+	if st.WinnerID == nil || *st.WinnerID != 1 {
+		t.Fatalf("round limit must favor three steps over two hits: %+v", st.Players)
 	}
 }
 

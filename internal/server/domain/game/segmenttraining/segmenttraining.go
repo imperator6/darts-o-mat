@@ -30,6 +30,7 @@ type Settings struct {
 	AfterHits       int    `json:"after_hits,omitempty" ant:"default=0"`
 	Bull            bool   `json:"bull,omitempty" ant:"default=false"`
 	AllTargets      bool   `json:"all_targets,omitempty" ant:"default=false"`
+	FinishSequence  bool   `json:"finish_sequence,omitempty" ant:"default=false"`
 	MultiplierSkips bool   `json:"multiplier_skips,omitempty" ant:"default=false"`
 
 	Inner  bool `json:"inner"`
@@ -39,6 +40,11 @@ type Settings struct {
 	Triple bool `json:"triple"`
 	Any    bool `json:"any"`
 	Hits   int  `json:"hits"`
+}
+
+// ClockSettings is the Around the Clock preset for a new training game.
+func ClockSettings() Settings {
+	return Settings{Any: true, Bull: true, Order: Ascending, Personal: true, AfterHits: 1, FinishSequence: true}
 }
 
 // Segments returns the enabled segment types in a fixed order.
@@ -67,16 +73,30 @@ func (s Settings) Segments() []dartboard.Segment {
 
 // Custom reports whether the advanced options should open on the start form.
 func (s Settings) Custom() bool {
-	return s.Start() != 1 || s.End() != 20 || s.Order != "" || s.Personal || s.AfterHits != 0 || s.Bull || s.AllTargets
+	return s.Start() != 1 || s.End() != 20 || s.Order != "" || s.Personal || s.AfterHits != 0 || s.Bull || !s.HasHitGoal()
+}
+
+func (s Settings) HasHitGoal() bool { return !s.AllTargets && !s.FinishSequence }
+
+// CanFinishSequence reports whether each player advances along an ascending sequence
+// on each hit, with the optional bull at the end.
+func (s Settings) CanFinishSequence() bool {
+	return s.Order == Ascending && s.Personal && s.AfterHits == 1
 }
 
 // CanSkip excludes rules where a skip would have no effect or could make
 // a required target unreachable, e.g. only doubles in an even-length cycle.
-func (s Settings) CanSkip() bool { return s.AfterHits > 0 && !s.AllTargets }
+func (s Settings) CanSkip() bool {
+	if s.FinishSequence {
+		return s.CanFinishSequence() && !s.AllTargets
+	}
+	return s.AfterHits > 0 && !s.AllTargets
+}
 
 var (
-	ErrRange    = errors.New("invalid training number range")
-	ErrNoTarget = errors.New("at least one target must be enabled")
+	ErrRange          = errors.New("invalid training number range")
+	ErrNoTarget       = errors.New("at least one target must be enabled")
+	ErrFinishSequence = errors.New("finishing the sequence requires personal ascending targets, one hit per change, and no all-target goal")
 )
 
 func (s Settings) Validate() error {
@@ -86,13 +106,16 @@ func (s Settings) Validate() error {
 	if s.Order != "" && s.Order != Ascending && s.Order != Descending {
 		return errors.New("unknown training order")
 	}
+	if s.FinishSequence && (!s.CanFinishSequence() || s.AllTargets) {
+		return ErrFinishSequence
+	}
 	if s.AfterHits < 0 || s.AfterHits > MaxHits || (s.MultiplierSkips && !s.CanSkip()) {
 		return errors.New("invalid target change")
 	}
 	if len(s.Segments()) == 0 && !s.Bull {
 		return ErrNoTarget
 	}
-	if s.Hits < 0 || s.Hits > MaxHits || (!s.AllTargets && s.Hits < MinHits) {
+	if s.Hits < 0 || s.Hits > MaxHits || (s.HasHitGoal() && s.Hits < MinHits) {
 		return fmt.Errorf("hits must be between %d and %d", MinHits, MaxHits)
 	}
 	return nil
@@ -121,14 +144,14 @@ func (s Settings) End() int {
 }
 
 func (s Settings) Goal() int {
-	if !s.AllTargets {
+	if s.HasHitGoal() {
 		return s.Hits
 	}
 	return s.goalForFields(s.fields())
 }
 
 func (s Settings) goalForFields(fields []Target) int {
-	if s.AllTargets {
+	if !s.HasHitGoal() {
 		return len(fields)
 	}
 	return s.Hits
@@ -144,7 +167,8 @@ func (s Settings) fields() []Target {
 
 func (s Settings) selector(gameID int64, fields []Target) func(targets.Position, *turn.Turn) Target {
 	sequence := targets.Sequence{
-		Fields: fields, Personal: s.Personal, StepsPerChange: s.AfterHits, HideDuringBullOff: true,
+		Fields: fields, Personal: s.Personal, StepsPerChange: s.AfterHits,
+		HideDuringBullOff: true, StopAtEnd: s.FinishSequence,
 	}
 	if s.Order == "" {
 		sequence.Order = targets.RandomDraw
@@ -157,9 +181,9 @@ func (s Settings) selector(gameID int64, fields []Target) func(targets.Position,
 
 type PlayerState struct {
 	PlayerID int64 `json:"player_id"`
-	// Target is the next field to hit, or zero during the bull-off.
+	// Target is the next field to hit, or zero during the bull-off or after finishing a sequence.
 	Target Target `json:"target"`
-	// Hits are the target hits in the current leg.
+	// Hits is the progress towards the leg's goal (hits, distinct targets or steps).
 	Hits int `json:"hits"`
 	turn.Record
 	Stats Stats `json:"stats"`
@@ -203,12 +227,19 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 	}
 	fields := s.fields()
 	rules := targets.Rules{Goal: s.goalForFields(fields), Target: s.selector(log.GameID, fields)}
-	if s.AllTargets {
+	switch {
+	case s.FinishSequence:
+		rules.Score = targets.Steps
+	case s.AllTargets:
 		rules.Score = targets.DistinctTargets
 	}
 	if s.MultiplierSkips {
-		rules.Advance = func(progress int, segment dartboard.Segment) int {
-			return progress + segment.Multiplier()
+		if s.FinishSequence {
+			rules.Advance = targets.MultiplierAdvance(len(fields), s.Bull)
+		} else {
+			rules.Advance = func(progress int, segment dartboard.Segment) int {
+				return progress + segment.Multiplier()
+			}
 		}
 	}
 	result, err := rules.PlayLog(playerIDs, log)

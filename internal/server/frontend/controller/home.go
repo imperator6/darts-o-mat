@@ -20,11 +20,16 @@ import (
 )
 
 func (c *Controller) home(w http.ResponseWriter, r *http.Request) {
-	c.renderHome(w, r, http.StatusOK, game.Mode(r.URL.Query().Get("mode")), view.Alert{})
+	c.renderHome(w, r, http.StatusOK, game.Mode(r.URL.Query().Get("mode")), view.Alert{}, nil)
 }
 
 // renderHome shows the start page, with the options of mode if one is selected.
-func (c *Controller) renderHome(w http.ResponseWriter, r *http.Request, status int, mode game.Mode, failed view.Alert) {
+func (c *Controller) renderHome(w http.ResponseWriter, r *http.Request, status int, mode game.Mode, failed view.Alert, submitted *game.Settings) {
+	clock := mode == game.ModeAroundTheClock || (r.Method == http.MethodGet &&
+		mode == game.ModeSegmentTraining && r.URL.Query().Get("preset") == "around-the-clock")
+	if clock {
+		mode = game.ModeSegmentTraining
+	}
 	if game.NewRules(mode) == nil {
 		mode = ""
 	}
@@ -32,20 +37,17 @@ func (c *Controller) renderHome(w http.ResponseWriter, r *http.Request, status i
 	ctx := r.Context()
 	m := view.HomeModel{Account: auth.Account(ctx), Mode: mode, Error: failed}
 	var err error
-	if mode != "" {
+	if submitted != nil {
+		m.Settings = *submitted
+	} else if mode != "" {
 		if m.Settings, err = c.svc.NewSettings(ctx, m.Account, mode); err != nil {
 			serverError(w, err)
 			return
 		}
 	}
-	if mode == game.ModeSegmentTraining {
-		preset := game.Discipline(r.URL.Query().Get("preset"))
-		if preset == game.TrainingDoubles || preset == game.TrainingTriples {
-			m.Settings.Rules = &segmenttraining.Settings{
-				Double: preset == game.TrainingDoubles, Triple: preset == game.TrainingTriples,
-				Order: segmenttraining.Ascending, Personal: true, AfterHits: 1, AllTargets: true,
-			}
-		}
+	if clock {
+		rules := segmenttraining.ClockSettings()
+		m.Settings.Rules = &rules
 	}
 	if m.Players, err = c.svc.Players(ctx, m.Account); err != nil {
 		serverError(w, err)
@@ -137,7 +139,11 @@ func (c *Controller) createGame(w http.ResponseWriter, r *http.Request) {
 	if text, ok := errorText(texts, err); ok {
 		msg = text
 	}
-	c.renderHome(w, r, http.StatusBadRequest, game.Mode(r.FormValue("mode")), c.offerRetry(r, err, alertOf(err, msg)))
+	var submitted *game.Settings
+	if errors.Is(err, segmenttraining.ErrFinishSequence) {
+		submitted = &g.Settings
+	}
+	c.renderHome(w, r, http.StatusBadRequest, game.Mode(r.FormValue("mode")), c.offerRetry(r, err, alertOf(err, msg)), submitted)
 }
 
 // leaveFirst leaves the game or tournament that the form asks to leave first (leave_game,
@@ -270,7 +276,7 @@ func gameFromForm(r *http.Request) (game.Game, error) {
 	case game.ModeSegmentTraining:
 		goal := r.FormValue("hits")
 		var hits int
-		if goal != "all" {
+		if goal != "all" && goal != "sequence" {
 			n, err := strconv.Atoi(goal)
 			if err != nil {
 				return g, fmt.Errorf("%w: invalid hits", service.ErrInvalid)
@@ -278,17 +284,18 @@ func gameFromForm(r *http.Request) (game.Game, error) {
 			hits = n
 		}
 		rules := &segmenttraining.Settings{
-			Order:      r.FormValue("order"),
-			Personal:   r.FormValue("personal") != "",
-			Bull:       r.FormValue("bull") != "",
-			AllTargets: goal == "all",
-			Single:     r.FormValue("single") != "",
-			Any:        r.FormValue("any") != "",
-			Inner:      r.FormValue("inner") != "",
-			Outer:      r.FormValue("outer") != "",
-			Double:     r.FormValue("double") != "",
-			Triple:     r.FormValue("triple") != "",
-			Hits:       hits,
+			Order:          r.FormValue("order"),
+			Personal:       r.FormValue("personal") != "",
+			Bull:           r.FormValue("bull") != "",
+			AllTargets:     goal == "all",
+			FinishSequence: goal == "sequence",
+			Single:         r.FormValue("single") != "",
+			Any:            r.FormValue("any") != "",
+			Inner:          r.FormValue("inner") != "",
+			Outer:          r.FormValue("outer") != "",
+			Double:         r.FormValue("double") != "",
+			Triple:         r.FormValue("triple") != "",
+			Hits:           hits,
 		}
 		for name, dst := range map[string]*int{"first": &rules.First, "last": &rules.Last, "after_hits": &rules.AfterHits} {
 			if value := r.FormValue(name); value != "" {

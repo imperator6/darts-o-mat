@@ -172,4 +172,16 @@ func TestCustomTrainingFilter(t *testing.T) {
 	if !unrestricted.Match(lobby) {
 		t.Error("unrestricted filter did not match the stored defaults")
 	}
+
+	clock := segmenttraining.ClockSettings()
+	clock.Hits = 10
+	lobby.Settings.Rules = &clock
+	q = url.Values{"mode": {"segment_training"}, "finish_sequence": {"yes"}}
+	if !LobbyFilterFromQuery(q).Match(lobby) {
+		t.Error("finish sequence filter did not match the preset")
+	}
+	q.Set("hits", "10")
+	if LobbyFilterFromQuery(q).Match(lobby) {
+		t.Error("finish sequence matched a hit-count goal")
+	}
 }

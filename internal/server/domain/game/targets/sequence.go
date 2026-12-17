@@ -10,6 +10,21 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/turn"
 )
 
+// MultiplierAdvance moves by the dart's multiplier, stopping before a mandatory
+// final field. A hit on that field advances exactly one step.
+func MultiplierAdvance(length int, mandatoryLast bool) func(int, dartboard.Segment) int {
+	limit := length
+	if mandatoryLast {
+		limit--
+	}
+	return func(progress int, segment dartboard.Segment) int {
+		if progress == limit && mandatoryLast {
+			return length
+		}
+		return min(limit, progress+segment.Multiplier())
+	}
+}
+
 // Fields lists the given numbers for each segment, followed by the bull if enabled.
 func Fields(first, last int, segments []dartboard.Segment, bull bool) []Target {
 	fields := make([]Target, 0, len(segments)*(last-first+1)+1)

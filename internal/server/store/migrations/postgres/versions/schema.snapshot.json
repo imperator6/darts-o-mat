@@ -1,7 +1,7 @@
 {
   "format": 1,
   "dialect": "postgres",
-  "latest": "20261217000000_training_disciplines",
+  "latest": "20261217000001_training_finish_sequence",
   "tables": [
     {
       "name": "accounts",
@@ -431,6 +431,11 @@
         },
         {
           "name": "all_targets",
+          "type": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "finish_sequence",
           "type": "boolean",
           "default": "false"
         },

@@ -91,20 +91,21 @@ var modes = map[Mode]mode{
 		aim: func(r Rules, st State, playerID int64) throw.Dart {
 			return segmenttraining.Aim(*r.(*segmenttraining.Settings), st.(segmenttraining.State), playerID)
 		},
-		disciplines: []Discipline{TrainingDoubles, TrainingTriples},
+		disciplines: []Discipline{TrainingSequence, TrainingDoubles, TrainingTriples},
 		discipline: func(r Rules) Discipline {
 			s := r.(*segmenttraining.Settings)
-			if s.Inner || s.Outer || s.Single || s.Any || s.Bull {
-				return StandardDiscipline
+			if !s.Inner && !s.Outer && !s.Single && !s.Any && !s.Bull {
+				switch {
+				case s.Double && !s.Triple:
+					return TrainingDoubles
+				case s.Triple && !s.Double:
+					return TrainingTriples
+				}
 			}
-			switch {
-			case s.Double && !s.Triple:
-				return TrainingDoubles
-			case s.Triple && !s.Double:
-				return TrainingTriples
-			default:
-				return StandardDiscipline
+			if s.FinishSequence {
+				return TrainingSequence
 			}
+			return StandardDiscipline
 		},
 	},
 }
