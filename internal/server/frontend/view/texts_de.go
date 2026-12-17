@@ -599,6 +599,17 @@ func (textsDE) PresenceOnline() string  { return "Online" }
 func (textsDE) PresencePlaying() string { return "Im Spiel" }
 func (textsDE) PresenceOffline() string { return "Offline" }
 
+func (textsDE) TargetTraining() string    { return "Zieltraining" }
+func (textsDE) AllTargetGames() string    { return "Alle Zielspiele" }
+func (textsDE) TrainingSequences() string { return "Reihenfolgen" }
+func (textsDE) TargetAccuracy() string    { return "Trefferquote nach Zielart" }
+func (textsDE) TargetAccuracyHint() string {
+	return "Treffer / Versuche. Jeder Dart zählt für das anvisierte Ziel, egal wo er landet."
+}
+func (textsDE) NoTargetAttempts() string {
+	return "Noch keine Versuche aus abgeschlossenen Zielspielen."
+}
+
 func (textsDE) StatsHint() string {
 	return "Über alle beendeten Spiele und Turniere von dir und deinen Gastspielern."
 }

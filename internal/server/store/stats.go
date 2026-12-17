@@ -5,6 +5,7 @@ import (
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/targets"
 	"github.com/sj14/darts-o-mat/internal/server/domain/stats"
 	"github.com/skudra-go/ant"
 )
@@ -13,7 +14,13 @@ import (
 // as it is, so storing a game twice (two requests at once) is harmless.
 func (store *Store) AddResults(ctx context.Context, results []stats.Result) error {
 	f := resultCols
-	asRow := func(v *stats.Result) *resultRow { return (*resultRow)(v) }
+	asRow := func(v *stats.Result) *resultRow {
+		r := &resultRow{Result: *v}
+		if v.TargetAttempts != nil {
+			r.TargetAttempts = &ant.JSON[targets.KindCounts]{V: *v.TargetAttempts}
+		}
+		return r
+	}
 	conflict := ant.OnConflict(&f.GameID).And(ant.F(&f.PlayerID))
 	return insertOnce(ctx, &databaseOf(store).Results, results, asRow, conflict)
 }
@@ -24,16 +31,44 @@ func (store *Store) ListResults(ctx context.Context, playerIDs []int64) ([]stats
 	return list(ctx, q)
 }
 
+// FillTargetAttempts adds the breakdown to old results without changing their totals.
+func (store *Store) FillTargetAttempts(ctx context.Context, results []stats.Result) error {
+	return databaseOf(store).Tx(ctx, func(tx *database) error {
+		f := resultCols
+		for _, r := range results {
+			if r.TargetAttempts == nil {
+				continue
+			}
+			counts := &ant.JSON[targets.KindCounts]{V: *r.TargetAttempts}
+			_, err := tx.Results.Where(
+				ant.Eq(&f.GameID, r.GameID), ant.Eq(&f.PlayerID, r.PlayerID), ant.IsNull(&f.TargetAttempts),
+			).Update(ctx, ant.Set(&f.TargetAttempts, counts))
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // ListRecentResults returns the stored results of the players in games of the mode and
 // discipline, the most recent limit of them per player.
 func (store *Store) ListRecentResults(ctx context.Context, playerIDs []int64, mode game.Mode, discipline game.Discipline, limit int) ([]stats.Result, error) {
 	if len(playerIDs) == 0 {
 		return []stats.Result{}, nil
 	}
-	return ant.Raw[stats.Result](databaseOf(store), `SELECT * FROM (
+	rows, err := ant.Raw[resultRow](databaseOf(store), `SELECT * FROM (
 		SELECT *, ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY game_id DESC) AS n
 		FROM game_stats WHERE player_id IN (?) AND mode = ? AND discipline = ?
 		) ranked WHERE n <= ?`, playerIDs, mode, discipline, limit).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	results := make([]stats.Result, len(rows))
+	for i, r := range rows {
+		results[i] = r.domain()
+	}
+	return results, nil
 }
 
 // ListPositions returns where the cameras saw the player's most recent darts, at most
@@ -44,11 +79,18 @@ func (store *Store) ListRecentResults(ctx context.Context, playerIDs []int64, mo
 func (store *Store) ListPositions(ctx context.Context, playerID int64, mode game.Mode, discipline game.Discipline, limit int64) ([]dartboard.Point, error) {
 	query := `SELECT d.x,d.y FROM darts d WHERE d.game_id IN (
 		SELECT p.game_id FROM game_players p JOIN games g ON g.id=p.game_id
-		WHERE p.player_id = ? AND g.discipline = ?`
-	args := []any{playerID, discipline}
-	if mode != "" {
-		query += " AND g.mode = ?"
-		args = append(args, mode)
+		WHERE p.player_id = ?`
+	args := []any{playerID}
+	if mode == stats.TargetTraining {
+		query += " AND g.mode IN (?, ?)"
+		args = append(args, game.ModeAroundTheClock, game.ModeSegmentTraining)
+	} else {
+		query += " AND g.discipline = ?"
+		args = append(args, discipline)
+		if mode != "" {
+			query += " AND g.mode = ?"
+			args = append(args, mode)
+		}
 	}
 	query += `) AND d.player_id = ? AND d.x IS NOT NULL AND d.y IS NOT NULL ORDER BY d.id DESC LIMIT ?`
 	return ant.Raw[dartboard.Point](databaseOf(store), query, append(args, playerID, limit)...).All(ctx)

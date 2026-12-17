@@ -268,6 +268,8 @@ func segmentName(t Texts, segment dartboard.Segment) string {
 		return t.Double()
 	case dartboard.Triple:
 		return t.Triple()
+	case dartboard.Bull:
+		return t.Bull()
 	}
 	return ""
 }
@@ -1216,7 +1218,7 @@ func disciplineName(t Texts, mode game.Mode, d game.Discipline) string {
 	}
 	switch d {
 	case game.TrainingSequence:
-		return t.TrainingFinishSequence()
+		return t.TrainingSequences()
 	case game.TrainingDoubles:
 		return t.TrainingDoublesOnly()
 	case game.TrainingTriples:
@@ -1300,6 +1302,10 @@ func statsURL(f stats.Filter) string {
 		link += "&opponents=" + string(f.Opponents)
 	}
 	return link
+}
+
+func fmtTargetAccuracy(t Texts, c targets.Counts) string {
+	return fmt.Sprintf("%d/%d · %s", c.Hits, c.Attempts, t.Percent(c.HitRate()))
 }
 
 // turnLabel names a step of x01.TurnScores: 60+, …, 180 (which can't be exceeded).

@@ -388,7 +388,16 @@ type State interface {
 
 // Play replays the game's log (darts and takeouts, as stored) and returns its state.
 func (g Game) Play(entries []throw.Dart) (State, error) {
-	log := turn.Log{Entries: entries, PlayerIDs: g.PlayerIDs(), WaitForTakeout: g.WaitsForTakeout(), Legs: g.Legs, Sets: g.Sets, BullOff: g.BullOff, RoundLimit: g.RoundLimit, GameID: g.ID}
+	return g.play(entries, false)
+}
+
+// PlayForStats also collects the attempt breakdown in target games.
+func (g Game) PlayForStats(entries []throw.Dart) (State, error) {
+	return g.play(entries, true)
+}
+
+func (g Game) play(entries []throw.Dart, countTargetAttempts bool) (State, error) {
+	log := turn.Log{Entries: entries, PlayerIDs: g.PlayerIDs(), WaitForTakeout: g.WaitsForTakeout(), Legs: g.Legs, Sets: g.Sets, BullOff: g.BullOff, RoundLimit: g.RoundLimit, GameID: g.ID, CountTargetAttempts: countTargetAttempts}
 	if g.BullOffCloser != nil {
 		if i := slices.Index(g.PlayerIDs(), *g.BullOffCloser); i >= 0 {
 			log.BullOffCloser = &i

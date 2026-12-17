@@ -3,7 +3,9 @@ package view
 import (
 	"strconv"
 
+	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/targets"
 	"github.com/sj14/darts-o-mat/internal/server/domain/stats"
 )
 
@@ -26,7 +28,7 @@ templ Stats(user string, summaries []stats.Summary, filter stats.Filter) {
 						}
 					</h2>
 					// A game without a winner has no finished games and no figures, only its heatmap.
-					if !filter.Mode.NoWinner() && !(showMode(filter.Mode, game.ModeX01) && s.X01.Any()) && !(showMode(filter.Mode, game.ModeAroundTheClock) && s.AroundTheClock.Any()) && !(showMode(filter.Mode, game.ModeSegmentTraining) && s.SegmentTraining.Any()) && !(showMode(filter.Mode, game.ModeCricket) && s.Cricket.Any()) {
+					if filter.Mode != stats.TargetTraining && !filter.Mode.NoWinner() && !(showMode(filter.Mode, game.ModeX01) && s.X01.Any()) && !(showMode(filter.Mode, game.ModeAroundTheClock) && s.AroundTheClock.Any()) && !(showMode(filter.Mode, game.ModeSegmentTraining) && s.SegmentTraining.Any()) && !(showMode(filter.Mode, game.ModeCricket) && s.Cricket.Any()) {
 						<p class="text-white/50">{ T(ctx).NoFinishedGames() }</p>
 					}
 					<div class="grid gap-6 md:grid-cols-2">
@@ -91,6 +93,9 @@ templ Stats(user string, summaries []stats.Summary, filter stats.Filter) {
 							</div>
 						}
 					</div>
+					if filter.Mode == stats.TargetTraining || len(s.TargetAttempts) > 0 {
+						@targetAccuracy(s.TargetAttempts)
+					}
 					@heatmap(s.Heat)
 				}
 			}
@@ -152,8 +157,7 @@ templ modeFilter(f stats.Filter) {
 	<nav class="flex flex-wrap items-center gap-2" aria-label={ T(ctx).NavStats() }>
 		@statsFilterLink(statsURL(stats.Filter{Opponents: f.Opponents}), f.Mode == "", T(ctx).AllModes())
 		@statsFilterLink(statsURL(stats.Filter{Mode: game.ModeX01, Opponents: f.Opponents}), f.Mode == game.ModeX01, "X01")
-		@statsFilterLink(statsURL(stats.Filter{Mode: game.ModeAroundTheClock, Opponents: f.Opponents}), f.Mode == game.ModeAroundTheClock, T(ctx).AroundTheClock())
-		@statsFilterLink(statsURL(stats.Filter{Mode: game.ModeSegmentTraining, Opponents: f.Opponents}), f.Mode == game.ModeSegmentTraining, T(ctx).SegmentTraining())
+		@statsFilterLink(statsURL(stats.Filter{Mode: stats.TargetTraining, Opponents: f.Opponents}), f.ShowsTargetTraining(), T(ctx).TargetTraining())
 		@statsFilterLink(statsURL(stats.Filter{Mode: game.ModeCricket, Opponents: f.Opponents}), f.Mode == game.ModeCricket, T(ctx).Cricket())
 		@statsFilterLink(statsURL(stats.Filter{Mode: game.ModeFreeThrow, Opponents: f.Opponents}), f.Mode == game.ModeFreeThrow, T(ctx).FreeThrow())
 	</nav>
@@ -162,13 +166,43 @@ templ modeFilter(f stats.Filter) {
 // disciplineFilter chooses one discipline of the mode (see game.Discipline), only when
 // the mode has more than one.
 templ disciplineFilter(f stats.Filter) {
-	if disciplines := game.Disciplines(f.Mode); len(disciplines) > 1 {
+	if f.ShowsTargetTraining() {
+		<nav class="flex flex-wrap items-center gap-2" aria-label={ T(ctx).Disciplines() }>
+			@statsFilterLink(statsURL(stats.Filter{Mode: stats.TargetTraining, Opponents: f.Opponents}), f.Mode == stats.TargetTraining, T(ctx).AllTargetGames())
+			@statsFilterLink(statsURL(stats.Filter{Mode: game.ModeAroundTheClock, Opponents: f.Opponents}), f.Mode == game.ModeAroundTheClock, T(ctx).AroundTheClock())
+			for _, d := range game.Disciplines(game.ModeSegmentTraining) {
+				{{ label := disciplineName(T(ctx), game.ModeSegmentTraining, d) }}
+				if d == game.StandardDiscipline {
+					{{ label = T(ctx).SegmentTraining() }}
+				}
+				@statsFilterLink(statsURL(stats.Filter{Mode: game.ModeSegmentTraining, Discipline: d, Opponents: f.Opponents}), f.Mode == game.ModeSegmentTraining && f.Discipline == d, label)
+			}
+		</nav>
+	} else if disciplines := game.Disciplines(f.Mode); len(disciplines) > 1 {
 		<nav class="flex flex-wrap items-center gap-2" aria-label={ T(ctx).Disciplines() }>
 			for _, d := range disciplines {
 				@statsFilterLink(statsURL(stats.Filter{Mode: f.Mode, Discipline: d, Opponents: f.Opponents}), f.Discipline == d, disciplineName(T(ctx), f.Mode, d))
 			}
 		</nav>
 	}
+}
+
+templ targetAccuracy(attempts targets.KindCounts) {
+	<div class="mt-6">
+		<h3 class={ labelClass }>{ T(ctx).TargetAccuracy() }</h3>
+		if len(attempts) == 0 {
+			<p class="text-sm text-white/50">{ T(ctx).NoTargetAttempts() }</p>
+		} else {
+			<p class={ hintClass }>{ T(ctx).TargetAccuracyHint() }</p>
+			<dl class="divide-y divide-white/5 text-sm">
+				for _, segment := range []dartboard.Segment{dartboard.NoSegment, dartboard.Single, dartboard.Inner, dartboard.Outer, dartboard.Double, dartboard.Triple, dartboard.Bull} {
+					if c := attempts[targets.Kind(segment)]; c.Attempts > 0 {
+						@statRow(segmentName(T(ctx), segment), fmtTargetAccuracy(T(ctx), c))
+					}
+				}
+			</dl>
+		}
+	</div>
 }
 
 // opponentsFilter shows the games against people or those against bots.

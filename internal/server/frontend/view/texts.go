@@ -460,6 +460,12 @@ type Texts interface {
 
 	// Statistics.
 	StatsHint() string
+	TargetTraining() string
+	AllTargetGames() string
+	TrainingSequences() string
+	TargetAccuracy() string
+	TargetAccuracyHint() string
+	NoTargetAttempts() string
 	NoFinishedGames() string
 	Heatmap() string
 	AllModes() string

@@ -18,8 +18,8 @@ const HeatDarts = 5000
 //
 // Once a game is completed nothing about it changes anymore, so its result per player
 // is stored (stats.Result) the first time it is seen here and added up from then on;
-// only games that aren't stored yet are loaded and replayed. Games that are over but not completed
-// (a dart could still be corrected) don't count yet.
+// only games that aren't stored yet or need their new target breakdown filled are replayed.
+// Games that are over but not completed (a dart could still be corrected) don't count yet.
 func (s *Service) Stats(ctx context.Context, acc account.Account, filter stats.Filter) ([]stats.Summary, error) {
 	players, err := s.store.ListPlayers(ctx, acc.ID, acc.PlayerID)
 	if err != nil {
@@ -59,10 +59,6 @@ func (s *Service) Stats(ctx context.Context, acc account.Account, filter stats.F
 		}
 	}
 
-	results, err := s.store.ListResults(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
 	games, err := s.store.ListGamesWithoutResults(ctx, acc.ID, acc.PlayerID)
 	if err != nil {
 		return nil, err
@@ -77,7 +73,7 @@ func (s *Service) Stats(ctx context.Context, acc account.Account, filter stats.F
 		if err != nil {
 			return nil, err
 		}
-		state, err := g.Play(darts)
+		state, err := g.PlayForStats(darts)
 		if err != nil {
 			return nil, err
 		}
@@ -88,15 +84,26 @@ func (s *Service) Stats(ctx context.Context, acc account.Account, filter stats.F
 		if err := s.store.AddResults(ctx, added); err != nil {
 			return nil, err
 		}
-		results = append(results, added...)
+	}
+	results, err := s.store.ListResults(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	if filter.ShowsTargetTraining() {
+		if err := s.backfillTargetAttempts(ctx, results, filter); err != nil {
+			return nil, err
+		}
 	}
 	for _, r := range results {
-		if !filter.Counts(r) {
-			continue
-		}
 		for i := range summaries {
 			if summaries[i].Player.ID == r.PlayerID {
-				summaries[i].AddResult(r)
+				if filter.Counts(r) {
+					summaries[i].AddResult(r)
+				}
+				if filter.CountsTargetAttempts(r) {
+					summaries[i].AddTargetAttempts(r)
+				}
+				break
 			}
 		}
 	}
@@ -137,4 +144,43 @@ func (s *Service) Stats(ctx context.Context, acc account.Account, filter stats.F
 		}
 	}
 	return summaries, nil
+}
+
+// backfillTargetAttempts replays old completed games whose stored totals predate the
+// breakdown. New results already carry it, including an empty breakdown for no darts.
+func (s *Service) backfillTargetAttempts(ctx context.Context, results []stats.Result, filter stats.Filter) error {
+	missing := make(map[int64]map[int64]int)
+	for i, r := range results {
+		if r.TargetAttempts != nil || !filter.CountsTargetAttempts(r) {
+			continue
+		}
+		if missing[r.GameID] == nil {
+			missing[r.GameID] = make(map[int64]int)
+		}
+		missing[r.GameID][r.PlayerID] = i
+	}
+	for gameID, byPlayer := range missing {
+		g, err := s.store.GetGame(ctx, gameID)
+		if err != nil {
+			return err
+		}
+		darts, err := s.store.ListDarts(ctx, gameID)
+		if err != nil {
+			return err
+		}
+		state, err := g.PlayForStats(darts)
+		if err != nil {
+			return err
+		}
+		added := stats.ResultsOf(g, state)
+		if err := s.store.FillTargetAttempts(ctx, added); err != nil {
+			return err
+		}
+		for _, r := range added {
+			if i, ok := byPlayer[r.PlayerID]; ok {
+				results[i].TargetAttempts = r.TargetAttempts
+			}
+		}
+	}
+	return nil
 }

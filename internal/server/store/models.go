@@ -4,6 +4,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/account"
 	"github.com/sj14/darts-o-mat/internal/server/domain/board"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/targets"
 	"github.com/sj14/darts-o-mat/internal/server/domain/page"
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
 	"github.com/sj14/darts-o-mat/internal/server/domain/site"
@@ -140,7 +141,10 @@ func (siteSettingsRow) Configure(b *ant.ModelBuilder[siteSettingsRow]) {
 
 func (r siteSettingsRow) domain() site.Settings { return site.Settings(r) }
 
-type resultRow stats.Result
+type resultRow struct {
+	stats.Result
+	TargetAttempts *ant.JSON[targets.KindCounts]
+}
 
 func (resultRow) Configure(b *ant.ModelBuilder[resultRow]) {
 	b.Table("game_stats")
@@ -149,7 +153,12 @@ func (resultRow) Configure(b *ant.ModelBuilder[resultRow]) {
 	b.Index(&f.PlayerID).Name("game_stats_player_id")
 }
 
-func (r resultRow) domain() stats.Result { return stats.Result(r) }
+func (r resultRow) domain() stats.Result {
+	if r.TargetAttempts != nil {
+		r.Result.TargetAttempts = &r.TargetAttempts.V
+	}
+	return r.Result
+}
 
 type tournamentResultRow stats.TournamentResult
 

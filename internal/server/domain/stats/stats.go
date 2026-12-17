@@ -68,11 +68,12 @@ type SegmentTraining = TargetStats
 
 // Summary of a player over all finished games.
 type Summary struct {
-	Player          player.Player   `json:"player"`
-	X01             X01             `json:"x01"`
-	AroundTheClock  AroundTheClock  `json:"around_the_clock"`
-	Cricket         Cricket         `json:"cricket"`
-	SegmentTraining SegmentTraining `json:"segment_training"`
+	Player          player.Player      `json:"player"`
+	X01             X01                `json:"x01"`
+	AroundTheClock  AroundTheClock     `json:"around_the_clock"`
+	Cricket         Cricket            `json:"cricket"`
+	SegmentTraining SegmentTraining    `json:"segment_training"`
+	TargetAttempts  targets.KindCounts `json:"target_attempts,omitempty"`
 	// Heat is where the player's darts hit the board; empty without camera darts.
 	Heat Heat `json:"heat"`
 	// Reputation is the thumbs the player got from others after games.
@@ -109,8 +110,10 @@ type Result struct {
 	// The turns per step of x01.TurnScores, a column each (see Turns). Games completed
 	// before 60+ and 170+ were counted have 0 there and their 170 to 179 in Turns140.
 	Turns60, Turns100, Turns140, Turns170, Turns180 int
-	// Around the clock: darts that hit the target.
-	Hits int
+	// Target games: darts that hit the target and counts by the type aimed at.
+	// A nil TargetAttempts means a result needs to be backfilled.
+	Hits           int
+	TargetAttempts *targets.KindCounts `ant:"-"`
 	// Cricket: marks that counted (see cricket.Stats).
 	Marks int
 }
@@ -144,10 +147,29 @@ type Filter struct {
 	Opponents  Opponents
 }
 
+// TargetTraining is a statistics view of both target modes, not a playable mode.
+const TargetTraining game.Mode = "target_training"
+
+func IsTargetMode(mode game.Mode) bool {
+	return mode == game.ModeAroundTheClock || mode == game.ModeSegmentTraining
+}
+
+func (f Filter) ShowsTargetTraining() bool {
+	return f.Mode == TargetTraining || IsTargetMode(f.Mode)
+}
+
+func (f Filter) CountsTargetAttempts(r Result) bool {
+	return IsTargetMode(r.Mode) && r.Bots == (f.Opponents == AgainstBots) &&
+		(f.Mode == TargetTraining || (f.Mode == r.Mode && f.Discipline == r.Discipline))
+}
+
 // FilterOf reads a filter from a query (?mode=cricket&discipline=…&opponents=bots): a mode
 // or discipline that doesn't exist means all modes or the standard discipline.
 func FilterOf(q url.Values) Filter {
 	f := Filter{Mode: game.Mode(q.Get("mode")), Opponents: OpponentsOf(q.Get("opponents"))}
+	if f.Mode == TargetTraining {
+		return f
+	}
 	if game.NewRules(f.Mode) == nil {
 		f.Mode = ""
 		return f
@@ -161,17 +183,17 @@ func FilterOf(q url.Values) Filter {
 
 // Counts reports whether the result is of a game the statistics are narrowed down to.
 func (f Filter) Counts(r Result) bool {
-	return r.Discipline == f.Discipline && r.Bots == (f.Opponents == AgainstBots)
+	return f.Mode != TargetTraining && r.Discipline == f.Discipline && r.Bots == (f.Opponents == AgainstBots)
 }
 
 // CountsTournament reports whether the finished tournament counts in the statistics.
 func (f Filter) CountsTournament(t TournamentResult) bool {
-	return t.Discipline == f.Discipline && f.Opponents == AgainstPeople
+	return f.Mode != TargetTraining && t.Discipline == f.Discipline && f.Opponents == AgainstPeople
 }
 
 // CountsQuit reports whether the game or tournament left counts in the statistics.
 func (f Filter) CountsQuit(q Quit) bool {
-	return q.Discipline == f.Discipline && f.Opponents == AgainstPeople
+	return f.Mode != TargetTraining && q.Discipline == f.Discipline && f.Opponents == AgainstPeople
 }
 
 // ResultsOf returns the result of every player of a game that is over (see
@@ -238,6 +260,19 @@ func resultOf(state game.State, playerID int64) (Result, bool) {
 func (r *Result) setTargetStats(mode game.Mode, s targets.Stats) {
 	r.Mode = mode
 	r.Darts, r.Hits = s.Darts, s.Hits
+	if counts := s.CountsByKind(); counts != nil {
+		r.TargetAttempts = &counts
+	}
+}
+
+func (s *Summary) AddTargetAttempts(r Result) {
+	if r.TargetAttempts == nil || len(*r.TargetAttempts) == 0 {
+		return
+	}
+	if s.TargetAttempts == nil {
+		s.TargetAttempts = make(targets.KindCounts)
+	}
+	s.TargetAttempts.Add(*r.TargetAttempts)
 }
 
 // Add adds a game with its state (see game.Game.Play) to the summary.

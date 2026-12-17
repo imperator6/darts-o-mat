@@ -1,7 +1,7 @@
 {
   "format": 1,
   "dialect": "postgres",
-  "latest": "20261217000001_training_finish_sequence",
+  "latest": "20261217000002_target_attempts",
   "tables": [
     {
       "name": "accounts",
@@ -594,6 +594,11 @@
         {
           "name": "hits",
           "type": "bigint"
+        },
+        {
+          "name": "target_attempts",
+          "type": "jsonb",
+          "nullable": true
         },
         {
           "name": "marks",

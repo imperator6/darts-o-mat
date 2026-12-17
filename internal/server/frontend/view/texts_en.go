@@ -620,6 +620,15 @@ func (textsEN) PresenceOnline() string  { return "Online" }
 func (textsEN) PresencePlaying() string { return "In a game" }
 func (textsEN) PresenceOffline() string { return "Offline" }
 
+func (textsEN) TargetTraining() string    { return "Target training" }
+func (textsEN) AllTargetGames() string    { return "All target games" }
+func (textsEN) TrainingSequences() string { return "Sequences" }
+func (textsEN) TargetAccuracy() string    { return "Accuracy by target type" }
+func (textsEN) TargetAccuracyHint() string {
+	return "Hits / attempts. Each dart counts for the target you aimed at, wherever it landed."
+}
+func (textsEN) NoTargetAttempts() string { return "No attempts from completed target games yet." }
+
 func (textsEN) StatsHint() string {
 	return "Over all finished games and tournaments of you and your guest players."
 }

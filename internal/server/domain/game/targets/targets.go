@@ -49,6 +49,34 @@ type Stats struct {
 	Darts   int     `json:"darts"`
 	Hits    int     `json:"hits"`     // darts that hit the current target
 	HitRate float64 `json:"hit_rate"` // hits per dart, 0 to 1
+	byKind  *[dartboard.Bullseye + 1]Counts
+}
+
+func (s *Stats) recordAttempt(field Target, hit bool) {
+	s.Darts++
+	if hit {
+		s.Hits++
+	}
+	if s.byKind != nil {
+		count := &s.byKind[field.kind()]
+		count.Attempts++
+		if hit {
+			count.Hits++
+		}
+	}
+}
+
+func (s Stats) CountsByKind() KindCounts {
+	if s.byKind == nil {
+		return nil
+	}
+	counts := make(KindCounts)
+	for segment, count := range s.byKind {
+		if count.Attempts > 0 {
+			counts[Kind(dartboard.Segment(segment))] = count
+		}
+	}
+	return counts
 }
 
 // Position selects a target independently of the score needed to win.
@@ -115,7 +143,6 @@ func (s HitIndex) Hit(dartID int64) (hit, ok bool) {
 
 // recordHit returns the steps contributed to a shared target.
 func (r Rules) recordHit(p *Player, field Target, segment dartboard.Segment) int {
-	p.Stats.Hits++
 	before := p.steps
 	if r.Advance == nil {
 		p.steps++
@@ -140,7 +167,11 @@ func (r Rules) recordHit(p *Player, field Target, segment dartboard.Segment) int
 func (r Rules) PlayLog(playerIDs []int64, log turn.Log) (Results, error) {
 	st := Results{HitIndex: HitIndex{hits: make(map[int64]bool)}}
 	for _, id := range playerIDs {
-		st.Players = append(st.Players, Player{PlayerID: id})
+		p := Player{PlayerID: id}
+		if log.CountTargetAttempts {
+			p.Stats.byKind = new([dartboard.Bullseye + 1]Counts)
+		}
+		st.Players = append(st.Players, p)
 	}
 	t := log.Turn(len(st.Players))
 	shared := 0
@@ -170,7 +201,7 @@ func (r Rules) PlayLog(playerIDs []int64, log turn.Log) (Results, error) {
 		hit := cur.Target.Hit(d)
 		cur.Hits = append(cur.Hits, hit)
 		st.hits[d.ID] = hit
-		p.Stats.Darts++
+		p.Stats.recordAttempt(cur.Target, hit)
 		if hit {
 			shared += r.recordHit(p, cur.Target, d.Segment)
 			cur.Target = target(t.Player)

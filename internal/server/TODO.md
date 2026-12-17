@@ -33,6 +33,8 @@ Open tasks of the [server](../../cmd/darts-o-mat/README.md). Tasks of the whole 
 
 ## Statistics
 
+- Break target accuracy down by exact target (e.g. D20 or D16) as well as target type (left out 2026-12-17 to keep the overview compact).
+
 - Heatmap: choose a period, and the hits per field as numbers; maybe also show which fields were corrected (position and field differ, see [statistics](AGENTS.md#statistics)).
 - The statistics of a single leg after it, and a comparison of the players leg by leg (the game page shows only the whole game's).
 - Trends over time from `game_stats` (average per week, last 30 days): needs a date per result (`games.completed_at` or the game's start).

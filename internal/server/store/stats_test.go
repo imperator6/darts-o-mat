@@ -2,11 +2,13 @@ package store
 
 import (
 	"context"
+	"maps"
 	"os"
 	"slices"
 	"testing"
 
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
+	"github.com/sj14/darts-o-mat/internal/server/domain/game/targets"
 	"github.com/sj14/darts-o-mat/internal/server/domain/stats"
 	"github.com/sj14/darts-o-mat/internal/server/store/storetest"
 )
@@ -22,9 +24,40 @@ func TestListRecentResults(t *testing.T) {
 	}
 	t.Cleanup(func() { st.Close() })
 	testListRecentResults(t, st)
+	testTargetAttemptsStorage(t, st)
 
 	if os.Getenv(storetest.PostgresEnv) != "" {
-		testListRecentResults(t, newPostgresDatabase(t, "darts_o_mat_recent_results"))
+		pg := newPostgresDatabase(t, "darts_o_mat_recent_results")
+		testListRecentResults(t, pg)
+		testTargetAttemptsStorage(t, pg)
+	}
+}
+
+func testTargetAttemptsStorage(t *testing.T, st *Store) {
+	t.Helper()
+	ctx := t.Context()
+	want := targets.KindCounts{"double": {Hits: 1, Attempts: 2}}
+	empty := targets.KindCounts{}
+	legacy := stats.Result{GameID: 31, PlayerID: 31, Mode: game.ModeSegmentTraining, Hits: 1}
+	modern := stats.Result{GameID: 32, PlayerID: 31, Mode: game.ModeSegmentTraining, TargetAttempts: &empty}
+	if err := st.AddResults(ctx, []stats.Result{legacy, modern}); err != nil {
+		t.Fatal(err)
+	}
+	legacy.TargetAttempts = &want
+	legacy.Hits = 0 // backfill must only fill the new column
+	modern.TargetAttempts = &want
+	if err := st.FillTargetAttempts(ctx, []stats.Result{legacy, modern}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.ListResults(ctx, []int64{31})
+	if err != nil || len(got) != 2 {
+		t.Fatalf("results = %+v, %v", got, err)
+	}
+	if got[0].TargetAttempts == nil || !maps.Equal(*got[0].TargetAttempts, want) || got[0].Hits != 1 {
+		t.Errorf("backfilled result = %+v", got[0])
+	}
+	if got[1].TargetAttempts == nil || len(*got[1].TargetAttempts) != 0 {
+		t.Errorf("already filled empty breakdown was changed: %+v", got[1])
 	}
 }
 
