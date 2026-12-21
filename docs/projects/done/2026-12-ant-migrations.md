@@ -4,7 +4,7 @@
 
 The [store](../../internal/server/store/store.go) uses Ant for queries and transactions. The [migration runner](../../internal/server/store/migrate.go) loads Ant's native migration directories and skips versions recorded by Bun. The [schema tests](../../internal/server/store/migrate_test.go) use Ant's `check` and `drift` commands.
 
-Start with the target schema. The statistics defaults can wait for the upstream fix. Keep each step independently reviewable and tick it off when its completion criteria hold for both databases.
+**Complete with Ant v0.9.0.** Both dialects use the committed snapshots directly for schema checks.
 
 ## 1. Establish the target schema
 
@@ -44,7 +44,7 @@ The draft conversions passed native drift on both disposable databases after reo
 
 **Done when** a fresh install and every supported upgrade path converge on the same schema with the expected data. Document any necessary deployment precautions before rollout.
 
-The paired `ant_column_types` migrations retain the existing SQL history and the four statistics defaults. The schema comparison uses Ant's canonical schema and reconciliation. The four defaults are the only model overrides still needed by that test. The `fill_missing_game_stats` migrations replace missing counters and durations with zero and make those columns required. Both statistics queries read directly into the Ant model. The player and dart migrations also make `players.color` and `darts.number` required. Missing colors use the empty string and missing numbers use zero, matching the models. Optional values with a distinct meaning, such as dart positions, remain nullable.
+The paired `ant_column_types` migrations retain the existing SQL history and the four statistics defaults. The `fill_missing_game_stats` migrations replace missing counters and durations with zero and make those columns required. Both statistics queries read directly into the Ant model. The player and dart migrations also make `players.color` and `darts.number` required. Missing colors use the empty string and missing numbers use zero, matching the models. Optional values with a distinct meaning, such as dart positions, remain nullable.
 
 Backup and restore were verified before the upgrade using disposable databases on both dialects. The fixtures covered partial Bun history, full Bun history and Ant history before the type conversion. SQLite used `VACUUM INTO`. PostgreSQL used `pg_dump` and restored into a separate database.
 
@@ -62,16 +62,16 @@ Layout under `internal/server/store/migrations/`
 
 ```text
 sqlite/versions/
-    <version>_<name>.sql
+    <version>_<name>.up.sql
     schema.snapshot.json
 postgres/versions/
-    <version>_<name>.sql
+    <version>_<name>.up.sql
     schema.snapshot.json
 ```
 
 **Done when** one model edit generates both SQL files and snapshots, a second run produces no changes, and startup needs neither a migration CLI nor network access to download tools.
 
-The 30 existing versions per dialect retain their names in Ant's history and their SQL checksums. The filename suffix is now `.up.sql`. The two snapshots describe the Go models. The four defaults from the deferred SQLite fix still exist in live databases and remain outside the snapshots until the models can declare them.
+The 30 existing versions per dialect retain their names in Ant's history and their SQL checksums. The filename suffix is now `.up.sql`. The two snapshots describe the Go models.
 
 ## 4. Replace the custom schema comparison
 
@@ -83,16 +83,16 @@ The 30 existing versions per dialect retain their names in Ant's history and the
 
 **Done when** both databases pass native drift checks and intentional discrepancies fail. Keep any unavoidable exception narrow and explain it where it is implemented.
 
-The existing CI test job runs both dialects through `go test ./...`. The tests check the committed snapshots against the Go models and check the migrated databases against those snapshots. For drift only, a copy of the snapshot carries the four deferred SQL defaults. The default expressions remain subject to drift detection.
+The existing CI test job runs both dialects through `go test ./...`. The tests check the committed snapshots against the Go models and check the migrated databases against those snapshots.
 
-## Deferred SQLite fix for statistics defaults
+## 5. Restore statistics defaults
 
-- [ ] Check [Ant issue #372](https://github.com/skudra-go/ant/issues/372) and [PR #416](https://github.com/skudra-go/ant/pull/416). Prefer a released fix. If it is pending, try the patch locally before changing the pinned dependency.
-- [ ] Restore the model defaults for `discipline` in `game_stats`, `tournament_stats` and `quits`, and for `bots` in `game_stats`.
-- [ ] Exercise `InsertMany` with `ON CONFLICT DO NOTHING`. Mix zero and explicit values in both orders, repeat a key and read the results back.
-- [ ] Remove the statistics default overrides from the schema tests once the writes work.
+- [x] Confirm that Ant v0.9.0 includes the SQLite `InsertMany` fix for [#372](https://github.com/skudra-go/ant/issues/372) ([PR #416](https://github.com/skudra-go/ant/pull/416)).
+- [x] Restore the model defaults for `discipline` in `game_stats`, `tournament_stats` and `quits`, and for `bots` in `game_stats`.
+- [x] Exercise `InsertMany` with `ON CONFLICT DO NOTHING`. Mix zero and explicit values in both orders, repeat a key and read the results back.
+- [x] Remove the statistics default overrides from the schema tests once the writes work.
 
-**Done when** SQLite accepts the batches, explicit values survive, and duplicate results leave the original rows unchanged. SQLite does not allow `DEFAULT` as a cell in a `VALUES` list. The proposed fix groups compatible rows and omits defaulted columns.
+SQLite does not allow `DEFAULT` as a cell in a `VALUES` list. Ant omits defaulted columns for compatible groups of rows. Both databases already had the four defaults, so only the models and snapshots needed updating. No new SQL migration was necessary.
 
 ## Routine for future schema changes
 

@@ -27,7 +27,7 @@
         # The module's dependencies, the same for both programs: update it with
         # nix/update-vendor-hash.sh whenever go.sum changes (Renovate's branches get it
         # from .github/workflows/vendor-hash.yml).
-        vendorHash = "sha256-kTVkbLxFccHZg0BJmHp16LEsdrASLvGiNiXvxlRlfsY=";
+        vendorHash = "sha256-g6nWKgiYBYj2HCBw1DEifosG+9zxqRzmcY83KeTBTDk=";
         # A revision instead of a release number: then the programs don't show the hint
         # about a newer release, Nix updates them.
         version = self.shortRev or self.dirtyShortRev or "dev";

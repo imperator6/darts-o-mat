@@ -21,7 +21,6 @@ import (
 	"github.com/skudra-go/ant/dialect/postgres"
 	"github.com/skudra-go/ant/dialect/sqlite"
 	"github.com/skudra-go/ant/migrate"
-	"github.com/skudra-go/ant/schema"
 )
 
 const clockTraining = "20261217000004"
@@ -131,9 +130,6 @@ func checkSchema(t *testing.T, db *database, dsn string) {
 		t.Fatalf("check migrations: %v\n%s", err, &out)
 	}
 
-	// Drift compares the live schema with the snapshot, including the defaults
-	// that still exist in SQL while Ant #372 prevents declaring them in Go.
-	cfg.Source = driftSource{Source: migrate.FS(cfg.FS)}
 	out.Reset()
 	if err := migrate.Run[database](ctx, d, []string{"drift"}, cfg); err != nil {
 		t.Fatalf("schema drift: %v\n%s", err, &out)
@@ -172,31 +168,6 @@ func checkSchema(t *testing.T, db *database, dsn string) {
 			t.Errorf("drift did not report %s:\n%s", want, &out)
 		}
 	}
-}
-
-type driftSource struct {
-	migrate.Source
-}
-
-func (s driftSource) Snapshot(ctx context.Context) ([]byte, error) {
-	data, err := s.Source.Snapshot(ctx)
-	if err != nil {
-		return nil, err
-	}
-	snapshot, err := schema.Decode(data)
-	if err != nil {
-		return nil, err
-	}
-	for _, table := range snapshot.Tables {
-		switch table.Name {
-		case "game_stats":
-			table.Column("bots").Default = "false"
-			fallthrough
-		case "quits", "tournament_stats":
-			table.Column("discipline").Default = "''"
-		}
-	}
-	return snapshot.Encode()
 }
 
 func TestMigrationsIgnoreCancel(t *testing.T) {

@@ -502,7 +502,8 @@
         },
         {
           "name": "discipline",
-          "type": "text"
+          "type": "text",
+          "default": "''"
         },
         {
           "name": "won",
@@ -510,7 +511,8 @@
         },
         {
           "name": "bots",
-          "type": "boolean"
+          "type": "boolean",
+          "default": "false"
         },
         {
           "name": "legs",
@@ -849,7 +851,8 @@
         },
         {
           "name": "discipline",
-          "type": "text"
+          "type": "text",
+          "default": "''"
         }
       ],
       "primaryKey": {
@@ -1043,7 +1046,8 @@
         },
         {
           "name": "discipline",
-          "type": "text"
+          "type": "text",
+          "default": "''"
         },
         {
           "name": "won",

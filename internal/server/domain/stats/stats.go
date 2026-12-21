@@ -84,14 +84,14 @@ type Result struct {
 	PlayerID int64
 	Mode     game.Mode
 	// Discipline is the game's, see game.Discipline.
-	Discipline game.Discipline
+	Discipline game.Discipline `ant:"default=''"`
 	Won        bool
 	// Bots is set when a bot played in the game: the statistics show the games against
 	// bots apart from those against people (Opponents).
-	Bots    bool
-	Legs    int // legs won
-	Sets    int // sets won
-	BestLeg int // fewest darts in a won leg, 0 without one
+	Bots    bool `ant:"default=false"`
+	Legs    int  // legs won
+	Sets    int  // sets won
+	BestLeg int  // fewest darts in a won leg, 0 without one
 	// GameTime is the duration of the game (0 without times), LegTime the sum of the
 	// durations of its timed legs.
 	GameTime  time.Duration
@@ -398,7 +398,7 @@ type TournamentResult struct {
 	TournamentID int64
 	PlayerID     int64
 	Mode         game.Mode
-	Discipline   game.Discipline
+	Discipline   game.Discipline `ant:"default=''"`
 	Won          bool
 }
 
@@ -439,7 +439,7 @@ type Quit struct {
 	Tournament bool // TargetID is a tournament's, else a game's
 	TargetID   int64
 	Mode       game.Mode
-	Discipline game.Discipline
+	Discipline game.Discipline `ant:"default=''"`
 }
 
 // AddQuit adds a game or tournament the player left to the summary.

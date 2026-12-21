@@ -13,9 +13,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/store/storetest"
 )
 
-// ListRecentResults gives each player's most recent results of the mode and discipline,
-// at most the limit, on both databases (a window function).
-func TestListRecentResults(t *testing.T) {
+func TestStatsStorage(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st, err := NewSQLite(ctx, "file:"+t.Name()+"?mode=memory&cache=shared")
@@ -25,11 +23,47 @@ func TestListRecentResults(t *testing.T) {
 	t.Cleanup(func() { st.Close() })
 	testListRecentResults(t, st)
 	testTargetAttemptsStorage(t, st)
+	testStatsDefaults(t, st)
 
 	if os.Getenv(storetest.PostgresEnv) != "" {
 		pg := newPostgresDatabase(t, "darts_o_mat_recent_results")
 		testListRecentResults(t, pg)
 		testTargetAttemptsStorage(t, pg)
+		testStatsDefaults(t, pg)
+	}
+}
+
+func testStatsDefaults(t *testing.T, st *Store) {
+	t.Helper()
+	const player = 99
+	checkStatsBatch(t, st.AddResults, st.ListResults, player,
+		stats.Result{PlayerID: player, GameID: 1},
+		stats.Result{PlayerID: player, GameID: 2, Discipline: "other", Bots: true},
+		stats.Result{PlayerID: player, GameID: 1, Discipline: "other", Bots: true})
+	checkStatsBatch(t, st.AddTournamentResults, st.ListTournamentResults, player,
+		stats.TournamentResult{PlayerID: player, TournamentID: 1},
+		stats.TournamentResult{PlayerID: player, TournamentID: 2, Discipline: "other"},
+		stats.TournamentResult{PlayerID: player, TournamentID: 1, Discipline: "other"})
+	checkStatsBatch(t, st.AddQuits, st.ListQuits, player,
+		stats.Quit{PlayerID: player, TargetID: 1},
+		stats.Quit{PlayerID: player, TargetID: 2, Discipline: "other"},
+		stats.Quit{PlayerID: player, TargetID: 1, Discipline: "other"})
+}
+
+func checkStatsBatch[T comparable](t *testing.T, add func(context.Context, []T) error,
+	list func(context.Context, []int64) ([]T, error), player int64, standard, explicit, duplicate T) {
+	t.Helper()
+	for _, batch := range [][]T{{standard, explicit, duplicate}, {duplicate, standard}} {
+		if err := add(t.Context(), batch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := list(t.Context(), []int64{player})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || !slices.Contains(got, standard) || !slices.Contains(got, explicit) {
+		t.Errorf("got %+v, want %+v and %+v", got, standard, explicit)
 	}
 }
 
