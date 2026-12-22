@@ -265,6 +265,9 @@ type Texts interface {
 
 	// Game page: history and statistics.
 	History() string
+	Live() string
+	OlderVisits() string
+	NewerVisits() string
 	Statistics() string
 	Player() string
 	Round() string

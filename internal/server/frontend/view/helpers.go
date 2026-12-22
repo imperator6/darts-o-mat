@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/a-h/templ"
+	h "github.com/sj14/htmlements/html"
 
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/common/warning"
@@ -283,18 +283,8 @@ func segmentName(t Texts, segment dartboard.Segment) string {
 // A boardGoal with no segment covers the whole number.
 type boardGoal = targets.Target
 
-// targetGame keeps the history and statistics views independent of how each
-// mode represents its targets in the API.
-type targetGame interface {
-	game.State
-	TargetTurn(i int) targets.Turn
-	TurnCount() int
-	TargetPlayer(i int) (int64, targets.Target, targets.Stats)
-	PlayerCount() int
-}
-
 func currentTarget(v service.GameView) boardGoal {
-	st, ok := v.State.(targetGame)
+	st, ok := v.State.(segmenttraining.State)
 	if !ok {
 		return boardGoal{}
 	}
@@ -302,17 +292,16 @@ func currentTarget(v service.GameView) boardGoal {
 	if common.CurrentPlayerID == nil || common.BullingOff {
 		return boardGoal{}
 	}
-	for i := 0; i < st.PlayerCount(); i++ {
-		id, field, _ := st.TargetPlayer(i)
-		if id == *common.CurrentPlayerID {
-			return field
+	for _, p := range st.Players {
+		if p.PlayerID == *common.CurrentPlayerID {
+			return p.Target
 		}
 	}
 	return boardGoal{}
 }
 
-func targetName(t Texts, field targets.Target, training bool) string {
-	if !training || field.Number == dartboard.BullNumber {
+func targetName(t Texts, field targets.Target) string {
+	if field.Number == dartboard.BullNumber {
 		return targetLabel(t, field.Number)
 	}
 	return segmentName(t, field.Segment) + " " + targetLabel(t, field.Number)
@@ -513,8 +502,11 @@ func dartLabel(t Texts, d throw.Dart) string {
 
 // fitStyle sets what text-fit needs (see fitText): the label's length in characters
 // (at least 3, so short labels don't grow beyond the others) and the largest size.
-func fitStyle(label, maxSize string) templ.SafeCSS {
-	return templ.SafeCSS("--fit-len:" + strconv.Itoa(max(utf8.RuneCountInString(label), 3)) + ";--fit-max:" + maxSize)
+func fitStyle(label, maxSize string) *h.Style {
+	return &h.Style{Vars: map[string]string{
+		"--fit-len": strconv.Itoa(max(utf8.RuneCountInString(label), 3)),
+		"--fit-max": maxSize,
+	}}
 }
 
 // dartTileClasses style a dart's large tile; the dart just thrown flies in.
@@ -607,8 +599,11 @@ func turnClock(v service.GameView, p progress) (elapsed, total float64, ok bool)
 
 // turnClockStyle makes the bar of the turn clock start where the clock is: its animation
 // lasts the whole time and has run for the elapsed part already.
-func turnClockStyle(elapsed, total float64) templ.SafeCSS {
-	return templ.SafeCSS(fmt.Sprintf("animation-duration:%.1fs;animation-delay:-%.1fs", total, elapsed))
+func turnClockStyle(elapsed, total float64) *h.Style {
+	return &h.Style{
+		AnimationDuration: fmt.Sprintf("%.1fs", total),
+		AnimationDelay:    fmt.Sprintf("-%.1fs", elapsed),
+	}
 }
 
 // soundKind returns which sound the last entry of the game's log makes (see
@@ -678,22 +673,6 @@ func bullOffDistance(t Texts, d throw.Dart) string {
 		return ""
 	}
 	return t.Decimal(math.Hypot(*d.X, *d.Y)) + " mm"
-}
-
-// hasTurns reports whether the game has darts beyond the bull-off.
-func hasTurns(v service.GameView) bool {
-	return dartCount(v) > len(v.Common().BullOff)
-}
-
-// dartCount counts the darts in the game's log, without takeouts and players leaving.
-func dartCount(v service.GameView) int {
-	n := 0
-	for _, d := range v.Darts {
-		if d.IsDart() {
-			n++
-		}
-	}
-	return n
 }
 
 // boardChoiceLabel is a board's label in the new game form; it says if a running game
@@ -1068,28 +1047,19 @@ type lastTurn struct {
 func lastTurnOf(t Texts, v service.GameView, playerID int64) (lastTurn, bool) {
 	switch st := v.State.(type) {
 	case x01.State:
-		for _, tr := range slices.Backward(st.Turns) {
-			if tr.PlayerID != playerID || !tr.Complete {
-				continue
-			}
+		if tr := turn.LastCompleted(st.Turns, playerID); tr != nil {
 			r := lastTurn{Darts: tr.Darts, Value: strconv.FormatUint(tr.Points, 10), Strong: tr.Points >= 100, Max: tr.Points == 180}
 			if tr.Bust {
 				r.Value, r.Bust = t.Busted(), true
 			}
 			return r, true
 		}
-	case targetGame:
-		for i := st.TurnCount() - 1; i >= 0; i-- {
-			tr := st.TargetTurn(i)
-			if tr.PlayerID == playerID && tr.Complete {
-				return lastTurn{Darts: tr.Darts, Value: strconv.Itoa(targetVisitScore(tr, isShanghai(v.Game.Rules)))}, true
-			}
+	case segmenttraining.State:
+		if tr := turn.LastCompleted(st.Turns, playerID); tr != nil {
+			return lastTurn{Darts: tr.Darts, Value: strconv.Itoa(targetVisitScore(*tr, isShanghai(v.Game.Rules)))}, true
 		}
 	case cricket.State:
-		for _, tr := range slices.Backward(st.Turns) {
-			if tr.PlayerID != playerID || !tr.Complete {
-				continue
-			}
+		if tr := turn.LastCompleted(st.Turns, playerID); tr != nil {
 			r := lastTurn{Darts: tr.Darts, Value: t.NMarks(sum(tr.Marks))}
 			// In Cut-Throat the points went to the opponents: not the player's score.
 			if tr.Points > 0 && st.Variant == cricket.VariantStandard {
@@ -1098,17 +1068,14 @@ func lastTurnOf(t Texts, v service.GameView, playerID int64) (lastTurn, bool) {
 			return r, true
 		}
 	case freethrow.State:
-		for _, tr := range slices.Backward(st.Turns) {
-			if tr.PlayerID != playerID || !tr.Complete {
-				continue
-			}
+		if tr := turn.LastCompleted(st.Turns, playerID); tr != nil {
 			return lastTurn{Darts: tr.Darts}, true // there is no score
 		}
 	}
 	return lastTurn{}, false
 }
 
-func targetVisitScore(visit targets.Turn, shanghai bool) int {
+func targetVisitScore(visit segmenttraining.Turn, shanghai bool) int {
 	if shanghai {
 		return visit.Points
 	}

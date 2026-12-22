@@ -185,8 +185,12 @@ func TestSettings(t *testing.T) {
 	// Enter in a field submits with the form's first own submit button (buttons with a
 	// form attribute belong to another form): that must save.
 	_, page := get(t, srv, "/board/1/settings")
-	form := page[strings.Index(page, `<form method="post" action="/board/1/settings"`):]
-	form = form[:strings.Index(form, "</form>")]
+	before, after, found := strings.Cut(page, `action="/board/1/settings"`)
+	start := strings.LastIndex(before, "<form ")
+	form, _, closed := strings.Cut(after, "</form>")
+	if !found || start < 0 || !closed || !strings.Contains(before[start:]+form, `method="post"`) {
+		t.Fatal("missing settings POST form")
+	}
 	for _, button := range strings.Split(form, "<button")[1:] {
 		tag := button[:strings.Index(button, ">")]
 		if !strings.Contains(tag, `type="submit"`) || strings.Contains(tag, "form=") {

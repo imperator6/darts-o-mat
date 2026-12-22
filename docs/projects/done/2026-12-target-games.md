@@ -15,7 +15,7 @@ The [server rules](../../../internal/server/AGENTS.md#game-state) describe the c
 ## 2. Keep the start form, lobby and keypad consistent
 
 - [x] Use the existing [CanSkip rule](../../../internal/server/domain/game/segmenttraining/segmenttraining.go) to preview when multiplier skips apply. The keypad explains that a double or triple advances steps and scores one hit when skips are enabled.
-- [x] Use consistent order and target-change labels across the [start form](../../../internal/server/frontend/view/home.templ), [lobby filters](../../../internal/server/service/lobbyfilter.go) and game summary. An unrestricted filter still differs from an explicit random or per-round choice.
+- [x] Use consistent order and target-change labels across the [start form](../../../internal/server/frontend/view/newgame.go), [lobby filters](../../../internal/server/service/lobbyfilter.go) and game summary. An unrestricted filter still differs from an explicit random or per-round choice.
 - [x] Check the same examples in English and German, including restoring the last settings and starting a rematch.
 
 **Done when** a player can predict the next target and score from the displayed rules. For example, a triple on a shared whole-number target with skips and one hit per change advances three steps for both players and scores one hit for the thrower.

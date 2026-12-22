@@ -22,7 +22,7 @@ func TestHeatImage(t *testing.T) {
 	}
 	points = append(points, dartboard.Point{X: -100, Y: -50}) // one dart elsewhere
 
-	url := string(heatImage(stats.NewHeat(points)))
+	url := heatImage(stats.NewHeat(points))
 	data, ok := strings.CutPrefix(url, "data:image/png;base64,")
 	if !ok {
 		t.Fatalf("not a PNG data URL: %.40s", url)

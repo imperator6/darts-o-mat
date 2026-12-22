@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"html"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -40,7 +41,8 @@ func TestClosedRegistrationIsShown(t *testing.T) {
 	if err := Login(AuthModel{}).Render(context.Background(), &login); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(landing.String(), "disabled>"+T(context.Background()).Register()) || strings.Contains(landing.String(), `href="/register"`) {
+	disabled := regexp.MustCompile(`<button [^>]* disabled( [^>]*)?>` + regexp.QuoteMeta(T(context.Background()).Register()) + `</button>`)
+	if !disabled.Match(landing.Bytes()) || strings.Contains(landing.String(), `href="/register"`) {
 		t.Error("the landing page doesn't grey out the register button")
 	}
 	for name, page := range map[string]string{"landing": landing.String(), "login": login.String()} {

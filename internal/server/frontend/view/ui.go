@@ -1,10 +1,15 @@
 package view
 
 import (
+	"context"
 	"maps"
 	"net/url"
 	"slices"
 	"strconv"
+
+	"github.com/sj14/darts-o-mat/internal/server/domain/board"
+	m "github.com/sj14/htmlements"
+	h "github.com/sj14/htmlements/html"
 )
 
 // Tailwind classes shared by the pages. They are written out in full here, so Tailwind
@@ -23,6 +28,125 @@ const (
 	hintClass  = "mt-1.5 text-sm text-white/50"
 	linkClass  = "font-semibold text-emerald-300 underline-offset-4 hover:underline"
 )
+
+func panelSection(classes string) h.Section {
+	return h.Section{Class: h.Classes("rounded-3xl border border-white/10 bg-pub-900 p-5 shadow-xl shadow-black/30", classes)}
+}
+
+func scoreHeading(label string) h.Th {
+	return h.Th{Class: "py-2 text-right font-semibold", Text: label}
+}
+
+func gameTable(headings, rows []m.Component) h.Div {
+	return h.Div{Class: "overflow-x-auto"}.With(h.Table{Class: "w-full text-sm tabular-nums"}.With(
+		h.Thead{Class: "text-left text-xs uppercase tracking-wider text-white/50"}.With(h.Tr{}.With(headings...)),
+		h.Tbody{Class: "divide-y divide-white/5"}.With(rows...),
+	))
+}
+
+func pageTitle(title, subtitle string) h.Div {
+	return h.Div{Class: "mb-6"}.With(
+		h.H1{Class: "font-display text-4xl font-extrabold uppercase tracking-wide text-board-cream sm:text-5xl", Text: title},
+		m.If(subtitle != "", h.P{Class: "mt-1 max-w-2xl text-white/60", Text: subtitle}),
+	)
+}
+
+func sectionTitle(title string) h.H2 {
+	return h.H2{Class: "mb-3 font-display text-2xl font-extrabold uppercase tracking-wide text-board-cream", Text: title}
+}
+
+func errorAlert(msg string) m.Component {
+	return alert(Alert{Text: msg})
+}
+
+func alert(a Alert) m.Component {
+	if a.Text == "" {
+		return m.Fragment()
+	}
+	return m.WithContext(func(ctx context.Context) m.Component {
+		t := T(ctx)
+		box := h.Div{
+			Class: "mb-4 animate-shake rounded-2xl border border-board-red/50 bg-board-red/15 px-4 py-3 text-red-200",
+			Role:  "alert", Text: a.Text,
+		}
+		if a.Game != 0 {
+			box = box.With(h.Text(" "), h.A{Href: gameURL(a.Game, ""), Class: linkClass, Text: t.ToGame()})
+		} else if a.Tournament != 0 {
+			box = box.With(h.Text(" "), h.A{Href: tournamentURL(a.Tournament, ""), Class: linkClass, Text: "🏆 " + t.ToTournament()})
+		}
+		if a.Retry != nil {
+			box = box.With(h.Form{
+				Method: h.MethodPost, Action: a.Retry.Action, Class: "mt-3",
+				Data: h.Data{"confirm": a.Retry.Confirm},
+			}.With(
+				m.For(a.retryFields(), func(f hiddenField) h.Input {
+					return h.Input{Type: h.InputHidden, Name: f.name, Value: &f.value}
+				}),
+				h.Button{Type: h.ButtonSubmit, Class: h.Classes(btnDanger, btnSmall), Text: t.LeaveAndRetry()},
+			))
+		}
+		return box
+	})
+}
+
+func notice(msg string) m.Component {
+	return m.If(msg != "", h.Div{
+		Class: "mb-4 rounded-2xl border border-board-green/50 bg-board-green/15 px-4 py-3 text-emerald-200",
+		Role:  "status", Text: msg,
+	})
+}
+
+func choice(name, value, label string, checked bool) h.Label {
+	return h.Label{Class: "cursor-pointer"}.With(
+		h.Input{Type: h.InputRadio, Name: name, Value: &value, Checked: checked, Class: "peer sr-only"},
+		h.Span{
+			Class: "block rounded-xl border border-white/10 bg-pub-800 px-4 py-2 font-semibold text-white/70 transition hover:border-white/30 peer-checked:border-board-cream peer-checked:bg-board-cream peer-checked:text-pub-950 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-400",
+			Text:  label,
+		},
+	)
+}
+
+// boardSelect preselects the last board used when joining or accepting.
+func boardSelect(t Texts, boards []board.Board, required bool) m.Component {
+	if len(boards) == 0 {
+		return m.Fragment()
+	}
+	preselected := defaultBoard(boards)
+	return h.Label{Class: "flex items-center gap-2 text-sm text-white/70", Text: "📷"}.With(
+		h.Span{Class: "sr-only", Text: t.Board()},
+		h.Select{Name: "board_id", Class: h.Classes(inputClass, "w-auto! py-2!")}.With(
+			m.If(!required, h.Option{Value: new(""), Text: t.NoBoard()}),
+			m.For(boards, func(b board.Board) h.Option {
+				return h.Option{Value: new(strconv.FormatInt(b.ID, 10)), Selected: b.ID == preselected, Text: b.Name}
+			}),
+		),
+	)
+}
+
+func checkboxLabel(id, name, value string, checked bool, label ...m.Component) h.Label {
+	return h.Label{For: id, Class: "flex cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-white/5"}.With(
+		h.Input{Type: h.InputCheckbox, ID: id, Name: name, Value: &value, Checked: checked, Class: "size-5 rounded accent-emerald-500"},
+		h.Span{}.With(label...),
+	)
+}
+
+func statTile(value, label string) h.Div {
+	return h.Div{Class: "rounded-2xl bg-pub-800 px-3 py-3 text-center"}.With(
+		h.Div{Class: "font-display text-4xl leading-none font-extrabold tabular-nums", Text: value},
+		h.Div{Class: "mt-1 text-xs uppercase tracking-widest text-white/50", Text: label},
+	)
+}
+
+func statRow(label, value string) h.Div {
+	return h.Div{Class: "flex justify-between gap-4 py-2"}.With(
+		h.Dt{Class: "text-white/60", Text: label},
+		h.Dd{Class: "font-semibold tabular-nums", Text: value},
+	)
+}
+
+func statusBadge(text, colors string) h.Span {
+	return h.Span{Class: h.Classes("rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider", colors), Text: text}
+}
 
 // Alert is an error message, with a link to the game or tournament it is about if there
 // is one, and maybe the offer to leave it and send the form again (Retry).

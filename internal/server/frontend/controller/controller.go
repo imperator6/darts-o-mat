@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"strconv"
 
-	"github.com/a-h/templ"
 	"github.com/go-chi/chi/v5"
 	"github.com/sj14/darts-o-mat/internal/common/i18n"
 	"github.com/sj14/darts-o-mat/internal/common/static"
@@ -15,6 +14,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/server/domain/page"
 	"github.com/sj14/darts-o-mat/internal/server/frontend/view"
 	"github.com/sj14/darts-o-mat/internal/server/service"
+	m "github.com/sj14/htmlements"
 )
 
 type Controller struct {
@@ -89,6 +89,7 @@ func (c *Controller) Routes() http.Handler {
 		r.Get("/games/{id}/events", c.gameEvents)
 		r.Post("/games/{id}/darts", c.addDart)
 		r.Get("/games/{id}/board", c.showBoard)
+		r.Get("/games/{id}/history", c.showHistory)
 		r.Get("/games/{id}/keypad", c.showKeypad)
 		r.Get("/games/{id}/darts/{dartID}", c.showEditDart)
 		r.Post("/games/{id}/darts/{dartID}", c.editDart)
@@ -143,10 +144,8 @@ func urlID(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
 	return id, true
 }
 
-func render(w http.ResponseWriter, r *http.Request, status int, c templ.Component) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(status)
-	if err := c.Render(r.Context(), w); err != nil {
+func render(w http.ResponseWriter, r *http.Request, status int, c m.Component) {
+	if err := m.Render(w, r, status, c); err != nil {
 		log.Printf("render: %v", err)
 	}
 }

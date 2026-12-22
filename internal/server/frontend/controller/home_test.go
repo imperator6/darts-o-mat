@@ -94,7 +94,7 @@ func TestTrainingClockPreset(t *testing.T) {
 				`name="bull" value="on" checked`,
 				`name="order" value="ascending" checked`,
 				`name="personal" value="on" checked`,
-				`name="after_hits" min="0" max="100" required value="1"`,
+				`name="after_hits" value="1" required min="0" max="100"`,
 				`name="hits" value="sequence" checked`,
 			} {
 				if preset.Code != http.StatusOK || !strings.Contains(preset.Body.String(), input) {
@@ -243,7 +243,7 @@ func TestTrainingRulesAcrossPages(t *testing.T) {
 			}
 
 			home := "/?mode=segment_training"
-			check(site.do("GET", home, nil), http.StatusOK, tc.random, `name="after_hits" min="0" max="100" required value="0"`)
+			check(site.do("GET", home, nil), http.StatusOK, tc.random, `name="after_hits" value="0" required min="0" max="100"`)
 			check(site.do("GET", "/lobbies?mode=segment_training&order=random&after_hits=round", nil), http.StatusOK,
 				`value="random" selected>`+tc.random, `value="round" selected>`+tc.eachRound)
 			check(site.do("GET", "/lobbies?mode=segment_training&order=ascending&after_hits=1", nil), http.StatusOK,
@@ -270,7 +270,7 @@ func TestTrainingRulesAcrossPages(t *testing.T) {
 			}
 			check(site.do("GET", path, nil), http.StatusOK, tc.ascending, tc.afterStep)
 			check(site.do("GET", home, nil), http.StatusOK, `name="order" value="ascending" checked`,
-				`name="after_hits" min="0" max="100" required value="1"`, `id="training-skips" name="multiplier_skips" value="on" checked`)
+				`name="after_hits" value="1" required min="0" max="100"`, `id="training-skips"`, `name="multiplier_skips" value="on" checked`)
 			check(site.do("POST", path+"/start", nil), http.StatusSeeOther)
 			check(site.do("GET", path+"/keypad", nil), http.StatusOK, tc.skipHint, "T1")
 

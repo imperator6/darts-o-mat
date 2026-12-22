@@ -53,6 +53,16 @@ func BenchmarkTargetGames(b *testing.B) {
 					}
 				})
 				b.Run("render", func(b *testing.B) {
+					// Keep the full history for comparisons with earlier renderers.
+					b.ReportAllocs()
+					ctx := WithKeypad(b.Context(), true)
+					for b.Loop() {
+						if err := scores(v, "", nil, false, len(darts)).Render(ctx, io.Discard); err != nil {
+							b.Fatal(err)
+						}
+					}
+				})
+				b.Run("paged", func(b *testing.B) {
 					b.ReportAllocs()
 					ctx := WithKeypad(b.Context(), true)
 					for b.Loop() {

@@ -38,6 +38,8 @@ type State struct {
 	Turns []Turn `json:"turns"`
 }
 
+func (s State) TurnCount() int { return len(s.Turns) }
+
 // Turn is one player's turn of up to three darts.
 type Turn struct {
 	turn.Visit

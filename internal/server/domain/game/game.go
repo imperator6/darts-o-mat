@@ -381,10 +381,11 @@ func (g Game) WaitsForTakeout() bool {
 	return slices.ContainsFunc(g.Participants, func(p Participant) bool { return p.BoardID != nil })
 }
 
-// State is a replayed game's state, of its mode's type: x01.State, segmenttraining.State,
-// cricket.State, segmenttraining.State or freethrow.State. The part all modes share is its turn.State.
+// State is the result of replaying a game in any mode.
 type State interface {
 	Common() turn.State
+	// TurnCount includes the current turn even if it is still in progress.
+	TurnCount() int
 }
 
 // Play replays the game's log (darts and takeouts, as stored) and returns its state.

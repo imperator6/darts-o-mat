@@ -3,9 +3,7 @@
  * Only the classes used in the templates and view helpers end up in the output.
  */
 @import "tailwindcss" source(none);
-@source "./*.templ";
 @source "./*.go";
-@source "../../../cam/camui/*.templ";
 @source "../../../cam/camui/*.go";
 
 @font-face {

@@ -9,8 +9,6 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/a-h/templ"
-
 	"github.com/sj14/darts-o-mat/internal/server/domain/stats"
 )
 
@@ -41,7 +39,7 @@ func heatSpread(darts int) float64 {
 }
 
 // heatImage is the heatmap as a PNG to lay over the board (see heatPos).
-func heatImage(h stats.Heat) templ.SafeURL {
+func heatImage(h stats.Heat) string {
 	n := 2 * heatHalf
 	density := make([]float64, n*n)
 	for _, c := range h.Cells {
@@ -70,7 +68,7 @@ func heatImage(h stats.Heat) templ.SafeURL {
 	}
 	var buf bytes.Buffer
 	_ = png.Encode(&buf, img) // writing to memory doesn't fail
-	return templ.SafeURL("data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes()))
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())
 }
 
 // heatPos and heatSize place the heatmap's image in the board's drawing, its middle on

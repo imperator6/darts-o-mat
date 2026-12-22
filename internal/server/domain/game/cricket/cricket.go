@@ -127,6 +127,8 @@ type State struct {
 	hits map[int64]bool
 }
 
+func (s State) TurnCount() int { return len(s.Turns) }
+
 // Hit reports whether the dart with the ID scored a mark that counted (see Stats.Marks);
 // ok is false for a dart that isn't part of a turn (bulling off).
 func (s State) Hit(dartID int64) (hit, ok bool) {

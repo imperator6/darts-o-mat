@@ -195,12 +195,25 @@ type Visit struct {
 
 func (v *Visit) visit() *Visit { return v }
 
-// RecordDart adds the dart to the current visit and returns it for mode-specific
-// scoring. On the first dart it appends a new visit. The visit type embeds Visit.
-func RecordDart[V any, P interface {
+type visitPointer[V any] interface {
 	*V
 	visit() *Visit
-}](t *Turn, visits *[]V, playerID int64, d throw.Dart) *V {
+}
+
+// LastCompleted returns the player's last finished visit with its mode-specific score.
+func LastCompleted[V any, P visitPointer[V]](visits []V, playerID int64) *V {
+	for i := len(visits) - 1; i >= 0; i-- {
+		v := P(&visits[i]).visit()
+		if v.PlayerID == playerID && v.Complete {
+			return &visits[i]
+		}
+	}
+	return nil
+}
+
+// RecordDart adds the dart to the current visit and returns it for mode-specific
+// scoring. On the first dart it appends a new visit. The visit type embeds Visit.
+func RecordDart[V any, P visitPointer[V]](t *Turn, visits *[]V, playerID int64, d throw.Dart) *V {
 	if t.Dart == 0 {
 		var next V
 		*visits = append(*visits, next)

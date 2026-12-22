@@ -313,15 +313,4 @@ func PlayLog(s Settings, playerIDs []int64, log turn.Log) (State, error) {
 	return st, nil
 }
 
-func (s State) PlayerCount() int { return len(s.Players) }
-func (s State) TurnCount() int   { return len(s.Turns) }
-
-func (s State) TargetPlayer(i int) (int64, targets.Target, targets.Stats) {
-	p := s.Players[i]
-	return p.PlayerID, p.Target, p.Stats
-}
-
-func (s State) TargetTurn(i int) targets.Turn {
-	v := s.Turns[i]
-	return targets.Turn(v)
-}
+func (s State) TurnCount() int { return len(s.Turns) }

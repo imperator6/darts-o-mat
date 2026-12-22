@@ -104,6 +104,28 @@ func (c *Controller) undoDart(w http.ResponseWriter, r *http.Request) {
 	c.respondBoard(w, r, id, v, err)
 }
 
+func (c *Controller) showHistory(w http.ResponseWriter, r *http.Request) {
+	id, ok := urlID(w, r, "id")
+	if !ok {
+		return
+	}
+	var end int
+	if cursor := r.URL.Query().Get("end"); cursor != "" {
+		n, err := strconv.Atoi(cursor)
+		if err != nil || n <= 0 {
+			http.Error(w, "invalid history cursor", http.StatusBadRequest)
+			return
+		}
+		end = n
+	}
+	v, err := c.svc.Game(r.Context(), auth.Account(r.Context()), id)
+	if err != nil {
+		c.handleGameError(w, r, id, err)
+		return
+	}
+	render(w, r, http.StatusOK, view.GameHistory(r.Context(), v, end))
+}
+
 // showBoard returns the board, e.g. to cancel correcting a dart.
 func (c *Controller) showBoard(w http.ResponseWriter, r *http.Request) {
 	id, ok := urlID(w, r, "id")

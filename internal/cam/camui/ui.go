@@ -17,7 +17,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/a-h/templ"
 	"github.com/go-chi/chi/v5"
 	"github.com/sj14/darts-o-mat/internal/cam/camapp"
 	"github.com/sj14/darts-o-mat/internal/cam/vision"
@@ -25,6 +24,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/common/i18n"
 	"github.com/sj14/darts-o-mat/internal/common/sse"
 	"github.com/sj14/darts-o-mat/internal/common/static"
+	m "github.com/sj14/htmlements"
 )
 
 // Targets are the points the user clicks for the rough calibration, in this order:
@@ -820,9 +820,10 @@ func (ui *UI) eventStream(w http.ResponseWriter, r *http.Request) {
 	}
 	changes, stop := ui.app.WatchEvents()
 	defer stop()
+	t := T(r.Context())
 	sse.Stream(w, r, "events", changes, func() (string, error) {
 		var buf bytes.Buffer
-		if err := eventList(ui.events(T(r.Context()), b.ID)).Render(r.Context(), &buf); err != nil {
+		if err := eventList(t, ui.events(t, b.ID)).Render(r.Context(), &buf); err != nil {
 			log.Printf("render events: %v", err)
 			return "", err
 		}
@@ -911,7 +912,7 @@ func serveJPEG(w http.ResponseWriter, data []byte) {
 	_, _ = w.Write(data)
 }
 
-func render(w http.ResponseWriter, r *http.Request, c templ.Component) {
+func render(w http.ResponseWriter, r *http.Request, c m.Component) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := c.Render(r.Context(), w); err != nil {
 		log.Printf("render: %v", err)

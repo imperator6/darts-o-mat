@@ -4,7 +4,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/a-h/templ"
+	"github.com/sj14/htmlements"
 
 	"github.com/sj14/darts-o-mat/internal/server/auth"
 	"github.com/sj14/darts-o-mat/internal/server/frontend/view"
@@ -14,7 +14,7 @@ import (
 // renderAuth shows the login or registration page, completing the model: whether
 // registration is open and the key of the captcha widget, empty if registrations aren't
 // checked.
-func (c *Controller) renderAuth(w http.ResponseWriter, r *http.Request, status int, page func(view.AuthModel) templ.Component, m view.AuthModel) {
+func (c *Controller) renderAuth(w http.ResponseWriter, r *http.Request, status int, page func(view.AuthModel) htmlements.Component, m view.AuthModel) {
 	open, err := c.svc.RegistrationOpen(r.Context())
 	if err != nil {
 		serverError(w, err)

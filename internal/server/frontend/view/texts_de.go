@@ -374,14 +374,17 @@ func (textsDE) WasCloser(name string) string {
 	return name + " war näher"
 }
 
-func (textsDE) History() string    { return "Verlauf" }
-func (textsDE) Statistics() string { return "Statistik" }
-func (textsDE) Player() string     { return "Spieler" }
-func (textsDE) Round() string      { return "Runde" }
-func (textsDE) Points() string     { return "Punkte" }
-func (textsDE) Highest() string    { return "Höchste" }
-func (textsDE) Hits() string       { return "Treffer" }
-func (textsDE) Finished() string   { return "✓ fertig" }
+func (textsDE) History() string     { return "Verlauf" }
+func (textsDE) Live() string        { return "Live" }
+func (textsDE) OlderVisits() string { return "Ältere" }
+func (textsDE) NewerVisits() string { return "Neuere" }
+func (textsDE) Statistics() string  { return "Statistik" }
+func (textsDE) Player() string      { return "Spieler" }
+func (textsDE) Round() string       { return "Runde" }
+func (textsDE) Points() string      { return "Punkte" }
+func (textsDE) Highest() string     { return "Höchste" }
+func (textsDE) Hits() string        { return "Treffer" }
+func (textsDE) Finished() string    { return "✓ fertig" }
 
 func (textsDE) ErrInput() string       { return "Ungültige Eingabe." }
 func (textsDE) ErrTripleBull() string  { return "Es gibt kein Triple-Bull." }

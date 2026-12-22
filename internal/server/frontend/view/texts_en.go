@@ -386,15 +386,18 @@ func (textsEN) WasCloser(name string) string {
 	return name + " was closer"
 }
 
-func (textsEN) History() string    { return "History" }
-func (textsEN) Statistics() string { return "Statistics" }
-func (textsEN) Player() string     { return "Player" }
-func (textsEN) Round() string      { return "Round" }
-func (textsEN) Darts() string      { return "Darts" }
-func (textsEN) Points() string     { return "Points" }
-func (textsEN) Highest() string    { return "Highest" }
-func (textsEN) Hits() string       { return "Hits" }
-func (textsEN) Finished() string   { return "✓ done" }
+func (textsEN) History() string     { return "History" }
+func (textsEN) Live() string        { return "Live" }
+func (textsEN) OlderVisits() string { return "Older" }
+func (textsEN) NewerVisits() string { return "Newer" }
+func (textsEN) Statistics() string  { return "Statistics" }
+func (textsEN) Player() string      { return "Player" }
+func (textsEN) Round() string       { return "Round" }
+func (textsEN) Darts() string       { return "Darts" }
+func (textsEN) Points() string      { return "Points" }
+func (textsEN) Highest() string     { return "Highest" }
+func (textsEN) Hits() string        { return "Hits" }
+func (textsEN) Finished() string    { return "✓ done" }
 
 func (textsEN) ErrInput() string       { return "Invalid input." }
 func (textsEN) ErrTripleBull() string  { return "There is no triple bull." }

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -11,6 +12,30 @@ import (
 	"github.com/sj14/darts-o-mat/internal/common/dartboard"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
 )
+
+func TestGameHistory(t *testing.T) {
+	t.Parallel()
+	site := newBotSite(t)
+	path := "/games/" + strconv.FormatInt(site.gameID, 10)
+	if w := site.do("POST", path+"/start", nil); w.Code != http.StatusSeeOther {
+		t.Fatalf("start: %d", w.Code)
+	}
+	if w := site.do("POST", path+"/darts", url.Values{"number": {"7"}, "segment": {"miss"}}); w.Code != http.StatusOK {
+		t.Fatalf("throw: %d", w.Code)
+	}
+	for _, query := range []string{"", "?end=1"} {
+		w := site.do("GET", path+"/history"+query, nil)
+		html := w.Body.String()
+		if w.Code != http.StatusOK || !strings.Contains(html, `hx-get="`+path+`/darts/`) || strings.Contains(html, `id="board"`) {
+			t.Fatalf("expected just the editable history, got %d: %s", w.Code, html)
+		}
+	}
+	for _, cursor := range []string{"-1", "0", "abc", "99999999999999999999"} {
+		if w := site.do("GET", path+"/history?end="+cursor, nil); w.Code != http.StatusBadRequest {
+			t.Errorf("end=%s: got %d", cursor, w.Code)
+		}
+	}
+}
 
 func TestDartFromForm(t *testing.T) {
 	t.Parallel()

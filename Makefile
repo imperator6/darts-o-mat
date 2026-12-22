@@ -31,11 +31,9 @@ site:
 	cp -R site/. dist/site/
 	cp internal/common/static/*.woff2 internal/common/static/favicon.svg internal/common/static/apple-touch-icon.png internal/common/static/*-OFL.txt dist/site/assets/
 
-# The generated code: the templ views of the server and of darts-o-cam, then the CSS
-# (internal/common/static, built from the classes the views use).
+# Build the shared CSS from the classes used by both web interfaces.
 .PHONY: generate
 generate:
-	go tool templ generate
 	go generate ./internal/common/...
 
 # Generate SQL and update the schema snapshot for both database dialects.

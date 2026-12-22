@@ -12,7 +12,7 @@ import (
 var sameInAllLanguages = []string{
 	"NavBoards", "AroundTheClock", "Cricket", "CricketStandard", "CricketCutThroat", "CricketFifteenToTwenty", "CricketTenToTwenty", "FormMPR", "MPR", "Marks", "SetN", "LegN", "Checkout", "Single", "Triple", "Bull", "Bullseye", "Darts",
 	"Board", "ColorName", "Difference", "Finish", "Legs", "Name", "Server", "Sets", "ProjectPage", "AdminTitle", "AdminsTitle", "AccountsTitle", "AdminBadge",
-	"PresenceOnline", "PresenceOffline", "DisciplineStandard", "Bot", "Shanghai",
+	"PresenceOnline", "PresenceOffline", "DisciplineStandard", "Bot", "Shanghai", "Live",
 }
 
 // complete are the languages that must have every text translated; for the others the
