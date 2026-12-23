@@ -563,6 +563,17 @@ func (textsDE) IncognitoHint() string {
 	return "Deine Freunde sehen dich offline: weder, dass du online bist, noch dass du spielst. Ihren Status siehst du weiterhin."
 }
 func (textsDE) AppearOffline() string { return "Als offline anzeigen" }
+func (textsDE) Caller() string        { return "Ansagen" }
+func (textsDE) CallerHint() string {
+	return "Diese Einstellungen gelten nur für diesen Browser, nicht für dein Konto."
+}
+func (textsDE) EnableCaller() string  { return "Punkte ansagen" }
+func (textsDE) AnnounceDarts() string { return "Jeden Dart ansagen" }
+func (textsDE) CallerVoice() string   { return "Stimme" }
+func (textsDE) CallerVolume() string  { return "Lautstärke" }
+func (textsDE) CallerStorage() string {
+	return "Dieser Browser kann deine Einstellungen für Ansagen nicht dauerhaft speichern."
+}
 func (textsDE) ErrInvalidEmail() string {
 	return "Bitte eine gültige E-Mail-Adresse eingeben oder das Feld leer lassen."
 }

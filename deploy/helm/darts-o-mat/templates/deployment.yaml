@@ -63,6 +63,9 @@ spec:
             - -addr=:3000
             - -db={{ .Values.config.database }}
             - -max-login-failures={{ .Values.config.maxLoginFailures }}
+            {{- with .Values.config.callerDir }}
+            - {{ printf "-caller-dir=%s" . | quote }}
+            {{- end }}
             {{- with .Values.config.clientIPHeader }}
             - -client-ip-header={{ . }}
             {{- end }}

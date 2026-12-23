@@ -3,8 +3,10 @@ package view
 import (
 	"context"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/sj14/darts-o-mat/internal/server/caller"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game/segmenttraining"
 	"github.com/sj14/darts-o-mat/internal/server/domain/throw"
 	"github.com/sj14/darts-o-mat/internal/server/service"
@@ -16,6 +18,10 @@ import (
 
 func Game(user string, v service.GameView, errMsg string) m.Component {
 	return m.WithContext(func(ctx context.Context) m.Component {
+		var ids []string
+		for _, voice := range caller.Voices(ctx) {
+			ids = append(ids, voice.ID)
+		}
 		// The server pushes the board whenever the game changes (darts from the cameras or
 		// other devices, answered invitations); the board element swaps itself on "board".
 		// After a lost connection connection.js fetches the board again (data-refresh).
@@ -26,6 +32,7 @@ func Game(user string, v service.GameView, errMsg string) m.Component {
 				htmx.SSE{Connect: gameURL(v.Game.ID, "/events")},
 			),
 		}.With(
+			m.If(len(ids) > 0, h.Script{Src: "/static/caller-settings.js", Defer: true, Data: h.Data{"voices": strings.Join(ids, " ")}}),
 			Board(v, errMsg),
 		))
 	})
@@ -220,7 +227,7 @@ func lobby(v service.GameView, errMsg string) m.Component {
 		}
 		return h.Div{
 			ID:   "board",
-			Data: h.Data{"sound": soundKind(v), "sound-id": soundID(v)},
+			Data: boardSounds(ctx, v),
 			Ext: m.Attrs(
 				htmx.Attrs{Swap: htmx.OuterHTML},
 				htmx.SSE{Swap: "board"},
@@ -370,7 +377,7 @@ func scores(v service.GameView, errMsg string, editing *throw.Dart, adding bool,
 		}
 		return h.Div{
 			ID:   "board",
-			Data: h.Data{"sound": soundKind(v), "sound-id": soundID(v)},
+			Data: boardSounds(ctx, v),
 			Ext: m.Attrs(
 				htmx.Attrs{Swap: htmx.OuterHTML, Sync: "this:drop"},
 				htmx.SSE{Swap: "board"},

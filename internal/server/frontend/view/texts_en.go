@@ -586,6 +586,17 @@ func (textsEN) IncognitoHint() string {
 	return "Your friends see you offline: neither that you are online nor that you are in a game. You still see theirs."
 }
 func (textsEN) AppearOffline() string { return "Appear offline" }
+func (textsEN) Caller() string        { return "Caller" }
+func (textsEN) CallerHint() string {
+	return "These settings apply only to this browser, not to your account."
+}
+func (textsEN) EnableCaller() string  { return "Announce scores" }
+func (textsEN) AnnounceDarts() string { return "Announce each dart" }
+func (textsEN) CallerVoice() string   { return "Voice" }
+func (textsEN) CallerVolume() string  { return "Volume" }
+func (textsEN) CallerStorage() string {
+	return "This browser can’t save your caller settings permanently."
+}
 func (textsEN) ErrInvalidEmail() string {
 	return "Please enter a valid email address, or leave it empty."
 }

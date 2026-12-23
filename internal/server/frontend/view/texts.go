@@ -442,6 +442,13 @@ type Texts interface {
 	Incognito() string
 	IncognitoHint() string
 	AppearOffline() string
+	Caller() string
+	CallerHint() string
+	EnableCaller() string
+	AnnounceDarts() string
+	CallerVoice() string
+	CallerVolume() string
+	CallerStorage() string
 	DisplayName() string
 	DisplayNameHint() string
 	PasswordHint() string

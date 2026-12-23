@@ -123,6 +123,70 @@ go run ./cmd/darts-o-mat -db postgres -dsn "postgres://postgres:geheim@localhost
 
 Instead of `-dsn` the environment variable `DARTS_O_MAT_DSN` works too, better for the password: options show up in the list of processes.
 
+## Install optional caller voices
+
+You don't need Go, the source code or a converter. Download one or more
+[Darts-Caller](https://github.com/Peschi90/darts-caller) voices:
+
+| Download | Folder to keep |
+| --- | --- |
+| [Daniel (German)](https://darts-downloads.peschi.org/soundfiles/amazon/de-DE-Daniel-Male.zip) | `de-DE-Daniel-Male` |
+| [Vicki (German)](https://darts-downloads.peschi.org/soundfiles/amazon/de-DE-Vicki-Female.zip) | `de-DE-Vicki-Female` |
+| [Joey (English)](https://darts-downloads.peschi.org/soundfiles/en-US-Joey-Male-v9.zip) | `en-US-Joey-Male-v9` |
+
+The download host sees your request. Check the provider's terms before use.
+Recordings aren't included in darts-o-mat. Keep them out of commits and releases.
+
+1. Extract the downloaded ZIP into a temporary folder. Inside are a CSV file
+   and **another ZIP**. The second ZIP can have the same name as the download.
+2. Extract the second ZIP. Find the folder that directly contains the MP3 files.
+3. Copy that folder, with its original name, into `caller_voices` on the
+   computer running darts-o-mat. You don't need the CSV, ZIPs or a JSON file.
+
+For example, with Daniel installed:
+
+```text
+caller_voices/
+  de-DE-Daniel-Male/
+    AM-00000_0_mono.mp3
+    ...
+```
+
+### Enable voices on your server
+
+Start the server with `-caller-dir caller_voices` or set
+`DARTS_O_MAT_CALLER_DIR` to the full path of that folder. Restart after adding
+voices. The server only needs read access. It never downloads or installs voices.
+
+With Docker, replace `/path/to/caller_voices` with the absolute path on the
+host (for example `C:\darts\caller_voices`):
+
+```sh
+docker run -p 3000:3000 -v darts-o-mat:/data -v "/path/to/caller_voices:/callers:ro" -e DARTS_O_MAT_CALLER_DIR=/callers darts-o-mat
+```
+
+For Compose, add these entries to the server service, keeping your existing data mount:
+
+```yaml
+environment:
+  DARTS_O_MAT_CALLER_DIR: /callers
+volumes:
+  - darts-o-mat:/data
+  - ./caller_voices:/callers:ro
+```
+
+With Helm, set `config.callerDir` to `/callers` and use `volumes` and
+`volumeMounts` to mount the same voice folders read-only on every replica.
+
+On each device, click your username, choose a voice and adjust its volume.
+Enable **Announce scores**, **Announce each dart**, or both to hear the field
+(for example, "Triple 20") before the visit total. Existing converted packs
+with `caller.json` still work. Install only one copy of each voice.
+If the controls are missing, check the folder names, read permissions and
+that there isn't an extra folder between the voice folder and the MP3s.
+If you hear nothing, check the game's mute button and click to unlock audio.
+Mute applies to speech and effects. Built-in sounds and animations need no files.
+
 ## Updates
 
 The footer of every page says "Version … available" when there is a newer release. For that the server asks GitHub for the latest release when it starts and then once a day; GitHub sees the server's address and the version, nothing else. `-no-update-check` turns this off. Nothing is updated by itself: download the new version from the [release page](https://github.com/sj14/darts-o-mat/releases/latest) (or run the install line above again, or pull the new container image) and start it. The server updates the database on startup and keeps your data.

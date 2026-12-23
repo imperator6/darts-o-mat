@@ -21,6 +21,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/common/sse"
 	"github.com/sj14/darts-o-mat/internal/common/update"
 	"github.com/sj14/darts-o-mat/internal/server/api"
+	"github.com/sj14/darts-o-mat/internal/server/caller"
 	"github.com/sj14/darts-o-mat/internal/server/captcha"
 	"github.com/sj14/darts-o-mat/internal/server/frontend/controller"
 	"github.com/sj14/darts-o-mat/internal/server/service"
@@ -32,6 +33,7 @@ func main() {
 		dbType           = flag.String("db", "sqlite", "database to use: sqlite or postgres")
 		dbDSN            = flag.String("dsn", cmp.Or(os.Getenv("DARTS_O_MAT_DSN"), "file:darts-o-mat.db"), "data source name of the database (or $DARTS_O_MAT_DSN, better for a password: flags show up in the process list)")
 		addr             = flag.String("addr", ":3000", "address to listen on")
+		callerDir        = flag.String("caller-dir", os.Getenv("DARTS_O_MAT_CALLER_DIR"), "parent directory of extracted caller voices (or $DARTS_O_MAT_CALLER_DIR)")
 		maxLoginFailures = flag.Int("max-login-failures", 10, "failed logins a username may have within 15 minutes before it is locked for a while (a network may have 5 times as many); 0 is no limit")
 		clientIPHeader   = flag.String("client-ip-header", "", "behind a proxy: the header it passes the client's address in, e.g. X-Forwarded-For; only if all requests come through it")
 		pprofAddr        = flag.String("pprof", "", profiling.Usage)
@@ -99,7 +101,9 @@ func main() {
 	}
 	go svc.Listen(ctx)
 	r.Mount("/api", api.New(svc).Routes())
-	r.Mount("/", controller.New(svc).Routes())
+	callers := caller.Discover(*callerDir)
+	defer callers.Close()
+	r.Mount("/", controller.New(svc, callers).Routes())
 
 	serve(ctx, *addr, r)
 }

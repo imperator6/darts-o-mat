@@ -71,6 +71,8 @@ config:
   # (-client-ip-header), so the limit per network works. Only if every request comes
   # through it; empty: the limit per network is off, only the one per username counts.
   clientIPHeader: ""
+  # Parent directory of extracted voices (-caller-dir). Mount it read-only via volumes and volumeMounts.
+  callerDir: ""
   # Log every request (-log-requests), e.g. to look for a problem; else the log only has
   # the start and errors.
   logRequests: false

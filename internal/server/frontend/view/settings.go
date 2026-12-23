@@ -4,6 +4,8 @@ import (
 	"context"
 	"strconv"
 
+	"github.com/sj14/darts-o-mat/internal/common/i18n"
+	"github.com/sj14/darts-o-mat/internal/server/caller"
 	"github.com/sj14/darts-o-mat/internal/server/domain/account"
 	"github.com/sj14/darts-o-mat/internal/server/domain/player"
 	m "github.com/sj14/htmlements"
@@ -124,6 +126,37 @@ func Settings(acc account.Account, p player.Player, guests []player.Player, last
 				h.A{Href: "/admin", Class: h.Classes(btnSecondary, "mt-4 inline-flex"), Text: t.OpenAdmin()},
 			)),
 			deletion,
+			callerSettings(t, caller.Voices(ctx)),
 		))
 	})
+}
+
+func callerSettings(t Texts, voices []caller.Voice) m.Component {
+	return m.If(len(voices) > 0, panelSection("mt-6").With(
+		h.H2{Class: labelClass, Text: t.Caller()},
+		h.P{Class: hintClass, Text: t.CallerHint()},
+		h.Div{Class: "mt-4 flex flex-wrap items-center gap-3"}.With(
+			checkboxLabel("caller-enabled", "", "", false, h.Text(t.EnableCaller())),
+			checkboxLabel("caller-darts", "", "", false, h.Text(t.AnnounceDarts())),
+		),
+		h.Div{Class: "mt-4"}.With(
+			h.Label{For: "caller-voice", Class: "mb-2 block", Text: t.CallerVoice()},
+			h.Select{ID: "caller-voice", Class: inputClass}.With(
+				m.For(voices, func(v caller.Voice) h.Option {
+					language := v.Language
+					if l, ok := i18n.Parse(language); ok {
+						language = languageName(l)
+					}
+					return h.Option{Value: &v.ID, Text: v.Name + " (" + language + ")"}
+				}),
+			),
+		),
+		h.Div{Class: "mt-4 flex flex-wrap items-center gap-3"}.With(
+			h.Label{For: "caller-volume", Text: t.CallerVolume()},
+			h.Input{ID: "caller-volume", Type: h.InputRange, Min: "0", Max: "100", Value: new("50"), Class: "accent-emerald-500"},
+			h.Span{ID: "caller-percent", Text: t.Percent(0.5)},
+		),
+		h.P{ID: "caller-storage", Hidden: true, Role: "status", Class: hintClass, Text: t.CallerStorage()},
+		h.Script{Src: "/static/caller-settings.js", Defer: true},
+	))
 }

@@ -8,3 +8,19 @@
 /darts-o-cam.app
 # Linux packages of darts-o-cam (go run ./tools/linuxpkg)
 /dist/
+
+# Private caller archives and prepared packs
+caller_voices/
+caller.json
+*.[zZ][iI][pP]
+*.[mM][pP]3
+*.[wW][aA][vV]
+*.[oO][gG][gG]
+*.[oO][pP][uU][sS]
+*.[fF][lL][aA][cC]
+*.[mM]4[aA]
+*.[aA][aA][cC]
+*.[aA][iI][fF]
+*.[aA][iI][fF][fF]
+*.[wW][mM][aA]
+*.[wW][eE][bB][mM]

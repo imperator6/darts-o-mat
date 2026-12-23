@@ -4,6 +4,8 @@ Open tasks of the [server](../../cmd/darts-o-mat/README.md). Tasks of the whole 
 
 ## Game page
 
+- Target and win announcements, previews and selectable animation and effect styles are deferred (2026-12-23) to keep caller controls and live updates small.
+
 - Enter a dart's position with a second click into the board, so darts entered by hand reach the heatmap (left out 2026-11-21: a click on the board enters only the field, without a position).
 
 ## Game modes

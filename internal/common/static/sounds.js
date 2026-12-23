@@ -1,4 +1,4 @@
-// Sounds of the game page, synthesized with the Web Audio API (no audio files).
+// Synthesized game sounds and optional spoken scores from local voice packs.
 //
 // The server marks the board with the kind of the last log entry (data-sound) and its
 // id (data-sound-id). A sound plays when the board is swapped in with a newer entry,
@@ -21,22 +21,31 @@
   let ctx = null;
   let bus = null; // everything plays through it: louder, with a limiter against clipping
   let lastID = null;
+  let lastGame, lastCue, speech, pack;
+  let muted;
   let freshID = null; // the entry that came in last as a newer one, at freshAt
   let freshAt = 0;
   const freshFor = 2500; // ms, as long as the longest effect (animate-visit-score, animate-celebrate)
   let unlocking = false; // the current press allows audio that was blocked
 
   function enabled() {
+    if (muted !== undefined) return !muted;
+    try {
+      const previous = JSON.parse(localStorage.getItem("darts-o-mat-presentation"));
+      if (previous?.masterMute === true) setEnabled(false);
+    } catch { /* Storage may be blocked or contain invalid preferences. */ }
     try {
       return localStorage.getItem(storageKey) !== "off";
     } catch {
-      return true;
+      return !muted;
     }
   }
 
   function setEnabled(on) {
+    muted = !on;
     try {
       localStorage.setItem(storageKey, on ? "on" : "off");
+      localStorage.removeItem("darts-o-mat-presentation");
     } catch {}
   }
 
@@ -166,11 +175,78 @@
     },
   };
 
+  function cancelSpeech() {
+    speech?.abort();
+    speech = null;
+  }
+
+  async function speak({ dart, caller, checkout }) {
+    if ((!dart && !caller && !checkout) || ctx?.state !== "running") return;
+    const script = document.querySelector("script[data-voices]");
+    if (!script || !window.callerPreferences) return;
+    const prefs = window.callerPreferences(script.dataset.voices.split(" "));
+    const calls = [];
+    if (prefs.darts && dart) calls.push(dart);
+    if (prefs.enabled && caller) calls.push(caller);
+    if (prefs.enabled && checkout) calls.push(checkout);
+    if (!calls.length || !prefs.volume) return;
+    speech = new AbortController();
+    const { signal } = speech;
+    const path = `/callers/${prefs.voice}`;
+    try {
+      if (pack?.path !== path) {
+        const response = await fetch(path, { signal });
+        if (!response.ok) throw new Error(response.statusText);
+        const cues = await response.json();
+        if (signal.aborted) return;
+        pack = { path, cues };
+      }
+      for (const cue of calls) {
+        for (const file of pack.cues[cue] ?? []) {
+          const response = await fetch(`${path}/${file}`, { signal });
+          if (!response.ok) throw new Error(response.statusText);
+          const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+          if (signal.aborted || !enabled() || ctx.state !== "running") return;
+          const source = ctx.createBufferSource();
+          source.buffer = buffer;
+          const level = ctx.createGain();
+          level.gain.value = prefs.volume / (100 * volume);
+          source.connect(level).connect(bus);
+          const stop = () => source.stop();
+          signal.addEventListener("abort", stop);
+          await new Promise(resolve => {
+            source.onended = resolve;
+            source.start();
+          });
+          signal.removeEventListener("abort", stop);
+          if (signal.aborted) return;
+        }
+      }
+    } catch (error) {
+      if (!signal.aborted) console.warn("Caller playback failed", error);
+    }
+  }
+
+  function resetBoard() {
+    cancelSpeech();
+    lastID = freshID = null;
+    const board = document.getElementById("board");
+    if (board) delete board.dataset.fresh;
+  }
+
   function checkBoard() {
     const board = document.getElementById("board");
-    if (!board || !board.dataset.soundId) return;
+    if (!board || !board.dataset.soundId || document.hidden) return resetBoard();
+    const { gameId, sound, dart, caller, checkout } = board.dataset;
+    if (lastGame !== gameId) resetBoard();
+    const cue = `${sound}:${dart}:${caller}:${checkout}`;
     const id = Number(board.dataset.soundId);
     const now = performance.now();
+    if (id !== lastID || cue !== lastCue) {
+      cancelSpeech();
+      freshID = null;
+      delete board.dataset.fresh;
+    }
     if (lastID !== null && id > lastID) {
       freshID = id;
       freshAt = now;
@@ -182,8 +258,11 @@
     if (lastID !== null && enabled()) {
       const play = id > lastID ? sounds[board.dataset.sound] : id < lastID ? sounds.undo : null;
       if (play) play();
+      if (id > lastID) speak(board.dataset);
     }
     lastID = id;
+    lastGame = gameId;
+    lastCue = cue;
   }
 
   function updateToggle() {
@@ -203,6 +282,24 @@
     if (!unlocking) setEnabled(!enabled());
     updateToggle();
     if (enabled()) sounds.hit();
+    else cancelSpeech();
+  });
+
+  window.addEventListener("storage", e => {
+    if (e.key === storageKey || e.key === "darts-o-mat-caller" || e.key === null) {
+      muted = undefined;
+      cancelSpeech();
+      updateToggle();
+    }
+  });
+  window.addEventListener("pagehide", resetBoard);
+  document.addEventListener("visibilitychange", () => {
+    resetBoard();
+    if (!document.hidden) checkBoard();
+  });
+  document.addEventListener("htmx:sseError", resetBoard);
+  document.addEventListener("htmx:sseOpen", e => {
+    if (e.target.dataset.opened) resetBoard();
   });
 
   // Any interaction allows audio, not only clicks. It comes before the click, so

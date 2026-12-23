@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sj14/darts-o-mat/internal/server/caller"
 	"github.com/sj14/darts-o-mat/internal/server/domain/account"
 	"github.com/sj14/darts-o-mat/internal/server/domain/bot"
 	"github.com/sj14/darts-o-mat/internal/server/domain/game"
@@ -50,7 +51,7 @@ func newBotSite(t *testing.T) *botSite {
 		t.Fatal(err)
 	}
 	return &botSite{
-		h: New(svc).Routes(), svc: svc, acc: acc, gameID: v.Game.ID,
+		h: New(svc, caller.Discover("")).Routes(), svc: svc, acc: acc, gameID: v.Game.ID,
 		cookie: &http.Cookie{Name: "darts_session", Value: token},
 	}
 }

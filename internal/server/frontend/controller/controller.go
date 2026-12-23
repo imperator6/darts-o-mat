@@ -11,6 +11,7 @@ import (
 	"github.com/sj14/darts-o-mat/internal/common/i18n"
 	"github.com/sj14/darts-o-mat/internal/common/static"
 	"github.com/sj14/darts-o-mat/internal/server/auth"
+	"github.com/sj14/darts-o-mat/internal/server/caller"
 	"github.com/sj14/darts-o-mat/internal/server/domain/page"
 	"github.com/sj14/darts-o-mat/internal/server/frontend/view"
 	"github.com/sj14/darts-o-mat/internal/server/service"
@@ -18,11 +19,12 @@ import (
 )
 
 type Controller struct {
-	svc *service.Service
+	svc     *service.Service
+	callers *caller.Library
 }
 
-func New(svc *service.Service) *Controller {
-	return &Controller{svc: svc}
+func New(svc *service.Service, callers *caller.Library) *Controller {
+	return &Controller{svc: svc, callers: callers}
 }
 
 func (c *Controller) Routes() http.Handler {
@@ -37,7 +39,7 @@ func (c *Controller) Routes() http.Handler {
 
 	// Pages for everyone: with the account of whoever is logged in, without one for the others.
 	r.Group(func(r chi.Router) {
-		r.Use(func(next http.Handler) http.Handler { return auth.Require(c.svc, next.ServeHTTP)(next) })
+		r.Use(func(next http.Handler) http.Handler { return auth.Require(c.svc, next.ServeHTTP)(c.withVoices(next)) })
 		r.Get("/about", c.about)
 		for _, name := range page.Names {
 			r.Get(view.PagePath(name), c.showPage(name))
@@ -46,8 +48,11 @@ func (c *Controller) Routes() http.Handler {
 
 	r.Group(func(r chi.Router) {
 		r.Use(auth.Require(c.svc, c.loggedOut))
+		r.Use(c.withVoices)
 		r.Use(inputMiddleware)
 
+		r.Get("/callers/{voice}", c.callerCues)
+		r.Get("/callers/{voice}/{file}", c.callerClip)
 		r.Get("/", c.home)
 		r.Get("/training/goal", c.trainingGoal)
 		r.Get("/home/friends", c.showHomeFriends)
